@@ -64,21 +64,12 @@ describe("the image's health check, for the server and the worker", () => {
     await stopDraining(files.drain)
   })
 
-  it("passes in the worker on its heartbeat, with nothing on the port and a drain, and fails once it is old", async () => {
+  it("passes in the worker on its heartbeat although the server half fails, and fails once it is old", async () => {
     const files = { drain: join(dir, "worker-drain"), heartbeat: join(dir, "worker-heartbeat") }
-    const closed = await unusedPort()
     await writeFile(files.drain, "")
     await writeFile(files.heartbeat, String(Date.now()))
-    expect(await containerHealthy(closed, files)).toBe(true)
+    expect(await containerHealthy(port, files)).toBe(true)
     await writeFile(files.heartbeat, String(Date.now() - 3 * 60_000))
-    expect(await containerHealthy(closed, files)).toBe(false)
+    expect(await containerHealthy(port, files)).toBe(false)
   })
 })
-
-async function unusedPort(): Promise<number> {
-  const probe = createServer()
-  await new Promise<void>((resolve) => probe.listen(0, "127.0.0.1", resolve))
-  const free = (probe.address() as AddressInfo).port
-  await new Promise((resolve) => probe.close(resolve))
-  return free
-}

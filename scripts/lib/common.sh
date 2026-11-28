@@ -90,13 +90,14 @@ check_hardening() {
 
 ROLLOUT_PRE_STOP_HOOK="touch /tmp/drain && sleep 45"
 IMAGE_HEALTH_COMMAND=(node dist/server/healthcheck.js)
+IMAGE_HEALTHCHECK='{"Test":["CMD","node","dist/server/healthcheck.js"],"Interval":10000000000,"Timeout":5000000000,"StartPeriod":30000000000,"Retries":3}'
 
 check_rollout_image() {
   local image="$1"
   [ "$(docker image inspect -f '{{index .Config.Labels "docker-rollout.pre-stop-hook"}}' "$image")" = "$ROLLOUT_PRE_STOP_HOOK" ] ||
     die "$image does not carry docker-rollout.pre-stop-hook=\"$ROLLOUT_PRE_STOP_HOOK\""
-  [ "$(docker image inspect -f '{{with .Config.Healthcheck}}{{json .Test}}{{end}}' "$image")" = '["CMD","node","dist/server/healthcheck.js"]' ] ||
-    die "$image does not carry the health check ${IMAGE_HEALTH_COMMAND[*]}"
+  [ "$(docker image inspect -f '{{json .Config.Healthcheck}}' "$image")" = "$IMAGE_HEALTHCHECK" ] ||
+    die "$image does not carry the health check $IMAGE_HEALTHCHECK, whose three failures at 10 s fit in the hook's 45 s"
   echo "    $image carries the docker rollout pre-stop hook and its health check"
 }
 

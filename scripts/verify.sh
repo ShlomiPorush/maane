@@ -137,7 +137,7 @@ run_integration() {
 }
 
 production_compose_checks() {
-  local dir="$1" password auth keys vapid names
+  local dir="$1" password auth keys vapid names overrides
   password="$(random_hex)" auth="$(random_hex)" keys="$(random_hex)" vapid="$(random_hex)"
   cp "$REPO_ROOT/docker-compose.yml" "$dir/docker-compose.yml"
   (
@@ -167,10 +167,14 @@ production_compose_checks() {
   TOOLCHAIN_EXTRA_ARGS=(-v "$dir:/production:ro")
   names="$(in_toolchain 'jq -r ".services.postgres.environment | keys | join(\" \")" /production/resolved.json')" ||
     die "cannot read the postgres service's environment"
+  overrides="$(in_toolchain 'jq -r ".services | to_entries[] | select((.key == \"server\" or .key == \"worker\") and .value.healthcheck != null) | .key" /production/resolved.json')" ||
+    die "cannot read the health checks of server and worker"
   TOOLCHAIN_EXTRA_ARGS=()
+  [ -z "$overrides" ] ||
+    die "docker-compose.yml sets a healthcheck on $overrides, which replaces the image's own (docs/deployment.md, section 8)"
   [ "$names" = "POSTGRES_DB POSTGRES_PASSWORD POSTGRES_USER" ] ||
     die "the production postgres service gets more than its own variables: $names"
-  echo "    docker-compose.yml: valid, secrets only through env_file, postgres gets only POSTGRES_*"
+  echo "    docker-compose.yml: valid, secrets only through env_file, postgres gets only POSTGRES_*, server and worker keep the image's health check"
 }
 
 check_production_compose() {

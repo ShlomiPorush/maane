@@ -4,7 +4,7 @@ const DRAIN_FILE = "/tmp/drain"
 
 export const WORKER_HEARTBEAT_FILE = "/tmp/maane-worker-heartbeat"
 
-export const WORKER_HEARTBEAT_MAX_AGE_MS = 3 * 60_000
+const WORKER_HEARTBEAT_MAX_AGE_MS = 3 * 60_000
 
 export async function serverHealthy(port: number, drainFile = DRAIN_FILE): Promise<boolean> {
   const draining = await access(drainFile).then(
