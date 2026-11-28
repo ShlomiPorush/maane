@@ -42,5 +42,5 @@ EXPOSE 8080
 LABEL docker-rollout.pre-stop-hook="touch /tmp/drain && sleep 45"
 # One check for the server and the worker: a fresh worker heartbeat, which only the worker writes in its own /tmp, or
 # else the server answering ready while it does not drain.
-HEALTHCHECK --interval=10s --timeout=5s --start-period=30s --retries=3 CMD ["node", "dist/server/healthcheck.js"]
+HEALTHCHECK --interval=10s --timeout=5s --start-period=90s --retries=3 CMD ["node", "dist/server/healthcheck.js"]
 CMD ["node", "dist/server/index.js"]

@@ -90,7 +90,7 @@ check_hardening() {
 
 ROLLOUT_PRE_STOP_HOOK="touch /tmp/drain && sleep 45"
 IMAGE_HEALTH_COMMAND=(node dist/server/healthcheck.js)
-IMAGE_HEALTHCHECK='{"Test":["CMD","node","dist/server/healthcheck.js"],"Interval":10000000000,"Timeout":5000000000,"StartPeriod":30000000000,"Retries":3}'
+IMAGE_HEALTHCHECK='{"Test":["CMD","node","dist/server/healthcheck.js"],"Interval":10000000000,"Timeout":5000000000,"StartPeriod":90000000000,"Retries":3}'
 
 check_rollout_image() {
   local image="$1"
