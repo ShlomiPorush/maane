@@ -4,6 +4,10 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Changed
+
+- `docker-compose.yml` changed and is now the host's file as it is: copy it to the host and fill `.env` from `.env.example`, with nothing to add or remove. `server` and `worker` no longer set a `healthcheck:` of their own, because the image's health check now covers both, and each has a minute to stop (`stop_grace_period: 60s`). Because the file changed, a host that runs an earlier copy updates this release by hand (`docs/deployment.md`, section 7), and copies the new file first.
+
 ### Added
 
 - Zero-downtime rollouts, `server` first, then `worker`: each release's image carries `maane.compose-sha256` and `maane.rollout-from`, which say whether it may roll out beside the release you run. `docker/rollout.txt` declares every migration `expand` or `breaking`; a release with only `expand` migrations (new tables, indexes on them and foreign keys between them) rolls out, one with a breaking change, such as a column added to an existing table or a new pg-boss schema, is deployed by hand. The old server leaves through docker rollout's drain hook, a label of the image, so Traefik stops sending it requests before it stops. A page whose script or stylesheet is gone after the switch reloads once by itself, and a gone file answers 404. The deployment notes describe what your `docker-compose.yml` needs (`stop_grace_period: 60s` on `server` and `worker`) and how to finish a rollout that stopped half way.

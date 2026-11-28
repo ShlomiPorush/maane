@@ -290,6 +290,7 @@ run_stack() {
   check_production_compose
   trap cleanup_stack EXIT
   build_image "$STACK_TAG" "verify-$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo local)"
+  check_rollout_image "maane:$STACK_TAG"
   STACK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/maane-verify-stack.XXXXXX")"
   ensure_stack_env "$STACK_DIR"
   ensure_vapid_keys "$STACK_DIR" "maane:$STACK_TAG"
@@ -305,6 +306,7 @@ run_stack() {
   TOOLCHAIN_EXTRA_ARGS=()
   check_non_root "$STACK_PROJECT" server worker postgres clamav
   check_hardening "$STACK_PROJECT" server worker clamav
+  check_image_health "$STACK_PROJECT"
   save_clamav_cache "$STACK_DIR"
   run_file_checks
 
