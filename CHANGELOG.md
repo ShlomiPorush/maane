@@ -4,6 +4,8 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-11-29
+
 ### Changed
 
 - `docker-compose.yml` changed and is now the host's file as it is: copy it to the host and fill `.env` from `.env.example`, with nothing to add or remove. `server` and `worker` no longer set a `healthcheck:` of their own, because the image's health check now covers both, and each has a minute to stop (`stop_grace_period: 60s`). Because the file changed, a host that runs an earlier copy updates this release by hand (`docs/deployment.md`, section 7), and copies the new file first.
