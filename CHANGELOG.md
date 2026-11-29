@@ -13,6 +13,27 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 ### Changed
 
 - Settings is split into pages: General, Security, Microsoft Graph, Files and scanning, Sending mail, and Link tracking, each with its own Save and its own warning before leaving unsaved changes, under a list of the pages beside them (at the top on a phone).
+- Deployment notes: Connect Microsoft Graph is now a numbered procedure: the exact steps in the Entra admin center and which value comes from where, one Exchange Online PowerShell block that limits the application to the intake mailbox by the mailbox's directory ID and tests the result, the settings in Maane, a table of the common errors, and what must exist for mail to appear (a default support address, a running worker, and the mail already in the mailbox). The rehearsal moves the application's scope to the real intake mailbox when it ends.
+- Deployment notes: a new subsection, Connect sending, for the SMTP2GO and backup server settings; System status and the order of setup in section 4; and every setting named by its own page under Settings (System status, General, Security, Microsoft Graph, Files and scanning, Sending mail, Link tracking).
+
+### Fixed
+
+- Deployment notes: section 2 now sets ClamAV's two configuration files, `docker/clamav/clamd.conf` and `docker/clamav/freshclam.conf`, to mode 644, and the upgrade in section 7 keeps them so when a release replaces them. Before, a host with a strict `umask` such as `077` got them as mode 600, which `clamav` (UID 100) cannot read: it restarted again and again with `sed: /etc/clamav/freshclam.conf: Permission denied`, and incoming files waited for the scanner. **Operator note** for a host deployed from 0.1.0: run this block on the Docker host. It changes nothing when either path is missing or is not a regular file (a symbolic link included), sets both files to mode 644, and starts `clamav` when it is not running:
+
+  ```bash
+  (
+    set -euo pipefail
+    cd "$HOME/maane"
+    for file in docker/clamav/clamd.conf docker/clamav/freshclam.conf; do
+      [ -f "$file" ] && [ ! -L "$file" ] || { echo "error: $file is not a regular file; nothing was changed" >&2; exit 1; }
+    done
+    chmod 644 docker/clamav/clamd.conf docker/clamav/freshclam.conf
+    stat -c '%n: mode %a' docker/clamav/clamd.conf docker/clamav/freshclam.conf
+    docker compose up -d clamav
+  )
+  ```
+
+  Then check it with `cd "$HOME/maane" && docker compose ps clamav && docker compose logs --tail 20 clamav`, again every minute or so, until `clamav` shows `healthy` and the log no longer shows `Permission denied`. `docs/deployment.md`, section 7, "Fix the mode of ClamAV's configuration", has the details.
 
 ## [0.1.0] - 2026-11-29
 
