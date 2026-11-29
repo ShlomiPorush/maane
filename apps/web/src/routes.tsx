@@ -11,7 +11,13 @@ import { IntakePage } from "./pages/IntakePage.tsx"
 import { NotFoundPage } from "./pages/NotFoundPage.tsx"
 import { OrganizationPage } from "./pages/OrganizationPage.tsx"
 import { OrganizationsPage } from "./pages/OrganizationsPage.tsx"
-import { SettingsPage } from "./pages/SettingsPage.tsx"
+import { SettingsFilesPage } from "./pages/settings/FilesPage.tsx"
+import { SettingsGeneralPage } from "./pages/settings/GeneralPage.tsx"
+import { SettingsGraphPage } from "./pages/settings/GraphPage.tsx"
+import { SettingsLinksPage } from "./pages/settings/LinksPage.tsx"
+import { SettingsSecurityPage } from "./pages/settings/SecurityPage.tsx"
+import { SettingsSendingPage } from "./pages/settings/SendingPage.tsx"
+import { SettingsStatusPage } from "./pages/settings/StatusPage.tsx"
 import { TicketPage } from "./pages/TicketPage.tsx"
 import { TicketsPage } from "./pages/TicketsPage.tsx"
 import { UsersPage } from "./pages/UsersPage.tsx"
@@ -29,7 +35,13 @@ export const PAGES: readonly PageRoute[] = [
   { id: "categories", path: "/categories", Component: CategoriesPage },
   { id: "import", path: "/import", Component: ImportPage },
   { id: "users", path: "/users", Component: UsersPage },
-  { id: "settings", path: "/settings", Component: SettingsPage },
+  { id: "settings", path: "/settings", Component: SettingsStatusPage },
+  { id: "settings-general", path: "/settings/general", Component: SettingsGeneralPage },
+  { id: "settings-security", path: "/settings/security", Component: SettingsSecurityPage },
+  { id: "settings-graph", path: "/settings/graph", Component: SettingsGraphPage },
+  { id: "settings-files", path: "/settings/files", Component: SettingsFilesPage },
+  { id: "settings-sending", path: "/settings/sending", Component: SettingsSendingPage },
+  { id: "settings-links", path: "/settings/links", Component: SettingsLinksPage },
   { id: "audit", path: "/audit", Component: AuditPage },
   { id: "account", path: "/account", Component: AccountPage },
   { id: "not-found", path: "*", Component: NotFoundPage },

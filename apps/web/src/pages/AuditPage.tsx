@@ -11,7 +11,7 @@ import { EVERY, usePageInfiniteQuery } from "../ui/refresh.ts"
 import { Empty, ErrorState, Loading, StaleNote } from "../ui/states.tsx"
 import { Time } from "../ui/Time.tsx"
 import { AdminOnly } from "./AdminOnly.tsx"
-import { labelKey, SETTING_ROWS } from "./SettingsPage.tsx"
+import { labelKey, SETTING_ROWS } from "./settings/values.ts"
 import { readUsers } from "./UsersPage.tsx"
 
 export const AUDIT_ACTIONS = [

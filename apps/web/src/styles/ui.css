@@ -1051,6 +1051,46 @@ button {
   width: 100%;
   max-width: 932px;
 }
+
+.ui-settings {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 28px;
+  align-items: start;
+}
+.ui-settings-nav {
+  position: sticky;
+  top: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+@media (max-width: 1023px) {
+  .ui-settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--ui-gap);
+  }
+  .ui-settings-nav {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .ui-settings-nav .ui-nav-item {
+    width: auto;
+    min-height: var(--ui-chip-h);
+    border: 1px solid var(--ui-line);
+  }
+  .ui-settings-nav .ui-nav-item[aria-current="page"] {
+    border-color: transparent;
+  }
+}
+@media (max-width: 760px) {
+  .ui-settings-nav .ui-nav-item {
+    min-height: var(--ui-touch);
+  }
+}
 .ui-set-group-head {
   display: flex;
   flex-wrap: wrap;

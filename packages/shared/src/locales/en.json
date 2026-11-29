@@ -686,7 +686,6 @@
   },
   "settings": {
     "title": "Settings",
-    "description": "How Maane works for everyone.",
     "loading": "Loading the settings",
     "failed": "Could not load the settings",
     "general": "General",
@@ -739,13 +738,7 @@
         "button": "Test Graph",
         "testing": "Testing...",
         "saveFirst": "Save the Graph settings first: the test uses the saved ones.",
-        "notTested": "Not tested yet",
-        "notTestedNote": "Save the settings, then test the connection.",
-        "passed": "Connected",
-        "failed": "Failed",
-        "checked": "Checked",
         "code": "Code",
-        "mailbox": "Mailbox",
         "okToast": "Maane can read the intake mailbox.",
         "failedToast": "The connection test failed: {problem}",
         "noAnswer": "The test did not finish. Check that the worker is running, then try again."
@@ -929,6 +922,61 @@
     "linkDomain": {
       "label": "Link domain",
       "hint": "The host name in tracked links and download links, like {example}. Empty uses Maane's own address. Point it at Maane in DNS and Traefik first."
+    },
+    "navLabel": "Settings pages",
+    "area": {
+      "status": "System status",
+      "general": "General",
+      "security": "Security",
+      "graph": "Microsoft Graph",
+      "files": "Files and scanning",
+      "sending": "Sending mail",
+      "links": "Link tracking"
+    },
+    "areaIntro": {
+      "status": "Whether Maane reaches Microsoft Graph, the scanner, and the mail servers, and whether mail waits.",
+      "general": "How Maane works for everyone.",
+      "security": "How long a sign-in lasts.",
+      "graph": "The intake mailbox Maane reads mail from.",
+      "files": "The scanner and the rules for files.",
+      "sending": "The mail servers that replies go out through.",
+      "links": "Link tracking and download links in replies."
+    },
+    "status": {
+      "loading": "Loading the system status",
+      "loadFailed": "Could not load the system status",
+      "checked": "Checked",
+      "staleNote": "The last check is more than two hours old. Check that the worker is running.",
+      "notCheckedNote": "The worker runs this check when it starts and every hour. If no result appears, check that the worker is running.",
+      "stillQueued": "The test is waiting for the worker. Its result will appear in the status once it runs.",
+      "scannerOther": "This result is for {address}, not the saved address. A new test follows.",
+      "state": {
+        "ok": "Working",
+        "failed": "Failed",
+        "not_configured": "Not set up",
+        "stale": "Not checked lately",
+        "not_checked": "Not checked yet"
+      },
+      "checks": "Connections",
+      "checksIntro": "The worker checks each connection when it starts, every hour, and after its settings are saved.",
+      "covers": {
+        "graph": "Reads the details of the intake mailbox's Inbox folder with the saved settings.",
+        "scanner": "The self-test: the scanner must find the EICAR test file and alert on an encrypted ZIP and an encrypted PDF.",
+        "smtp": "Connects with TLS and signs in when a user and password are set. It sends no mail."
+      },
+      "intake": {
+        "title": "Mail intake",
+        "waitingTitle": {
+          "one": "One message waits for a default address",
+          "two": "{count} messages wait for a default address",
+          "other": "{count} messages wait for a default address"
+        },
+        "noDefaultTitle": "There is no default address",
+        "noDefaultText": "Mail becomes tickets only while one support address is the default. Until then new mail waits. Choose the default address in Organizations.",
+        "openOrganizations": "Open Organizations",
+        "waitingLabel": "Messages waiting",
+        "waitingHint": "Mail Maane stored that is not a ticket yet. Intake handles it every minute."
+      }
     }
   },
   "audit": {

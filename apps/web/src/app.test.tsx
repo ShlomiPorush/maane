@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { noteAuthStatus } from "./api/auth.ts"
 import { setTransport, type TransportRequest, type TransportResponse } from "./api/client.ts"
 import { ERROR_VARS } from "./api/errors.ts"
-import { FSI, I18nProvider, PDI, translate, translateCount } from "./i18n/i18n.tsx"
+import { FSI, I18nProvider, LANGUAGE_KEY, PDI, translate, translateCount } from "./i18n/i18n.tsx"
 import { browserDevice, type DeviceSubscription, setPushDevice } from "./notifications/device.ts"
 import { ROUTES } from "./routes.tsx"
 
@@ -195,7 +195,7 @@ describe("the session gate", () => {
     await renderAt("/settings", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
-      "/api/v1/settings": signedOut,
+      "/api/v1/settings/status": signedOut,
     })
     await vi.waitFor(() => expect(where()).toBe("/login?next=%2Fsettings"))
   })
@@ -406,9 +406,137 @@ describe("settings", () => {
     locked,
     variable: locked ? "MAANE_SESSION_DAYS" : null,
   })
+  const en = (key: string, vars?: Record<string, string | number>) => translate("en", key, vars)
+  const checkedAt = "2026-11-12T08:00:00.000Z"
+  const recent = () => new Date(Date.now() - 5 * 60_000).toISOString()
+  const notChecked = { state: "not_checked", problem: null, code: null, status: null, checkedAt: null }
+  const systemStatus = (over: Record<string, unknown> = {}) => ({
+    checks: { graph: notChecked, smtp2go: notChecked, failover: notChecked },
+    scanner: { state: "not_checked", failedCheck: null, version: null, address: null, current: false, checkedAt: null },
+    intake: { waiting: 0, hasDefaultAddress: true },
+    ...over,
+  })
+  const button = (label: string) =>
+    Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)
+  function typeArea(area: HTMLTextAreaElement, value: string) {
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, value)
+    area.dispatchEvent(new Event("input", { bubbles: true }))
+  }
 
-  it("locks a value the environment sets, and resets a changed one to its default through the save bar", async () => {
+  it("opens on the system status, with every check's state, what it covers, and a link to its page", async () => {
     await renderAt("/settings", {
+      "/api/setup/status": status(),
+      "/api/v1/me": admin,
+      "/api/v1/settings/status": ok(
+        systemStatus({
+          checks: {
+            graph: { state: "ok", problem: null, code: null, status: 200, checkedAt: recent() },
+            smtp2go: { state: "failed", problem: "auth", code: "EAUTH", status: null, checkedAt: recent() },
+            failover: {
+              state: "not_configured",
+              problem: "not_configured",
+              code: null,
+              status: null,
+              checkedAt: recent(),
+            },
+          },
+          scanner: {
+            state: "stale",
+            failedCheck: null,
+            version: "ClamAV 1.5.4/28181/stand-in",
+            address: "clamav:3310",
+            current: true,
+            checkedAt,
+          },
+          intake: { waiting: 3, hasDefaultAddress: false },
+        }),
+      ),
+    })
+    const graph = await vi.waitFor(() => {
+      const found = document.querySelector<HTMLElement>('[data-status="graph"]')
+      expect(found).not.toBeNull()
+      return found as HTMLElement
+    })
+    expect(graph.textContent).toContain(he("settings.status.state.ok"))
+    const smtp2go = document.querySelector('[data-status="smtp2go"]')?.textContent ?? ""
+    expect(smtp2go).toContain(he("settings.status.state.failed"))
+    expect(smtp2go).toContain(he("settings.sending.problem.auth"))
+    expect(smtp2go).toContain("EAUTH")
+    const failover = document.querySelector('[data-status="failover"]')?.textContent ?? ""
+    expect(failover).toContain(he("settings.status.state.not_configured"))
+    expect(failover).toContain(he("settings.sending.problem.not_configured"))
+    const scanner = document.querySelector('[data-status="scanner"]')?.textContent ?? ""
+    expect(scanner).toContain(he("settings.status.state.stale"))
+    expect(scanner).toContain(he("settings.status.staleNote"))
+    expect(document.querySelector('[data-status="intake"]')?.textContent).toBe("3")
+    for (const key of ["graph", "scanner", "smtp"]) expect(text()).toContain(he(`settings.status.covers.${key}`))
+
+    const banner = document.querySelector(".ui-banner-warn")?.textContent ?? ""
+    expect(banner).toContain(translateCount("he", "settings.status.intake.waitingTitle", 3))
+    expect(banner).toContain(he("settings.status.intake.noDefaultText"))
+    expect(document.querySelector("[data-open-organizations]")?.getAttribute("href")).toBe("/organizations")
+    expect(document.querySelector('[data-open-area="sending"]')?.getAttribute("href")).toBe("/settings/sending")
+    expect(document.querySelector('[data-open-area="files"]')?.getAttribute("href")).toBe("/settings/files")
+
+    const nav = Array.from(document.querySelectorAll<HTMLAnchorElement>(".ui-settings-nav a"))
+    expect(nav.map((link) => link.getAttribute("href"))).toEqual([
+      "/settings",
+      "/settings/general",
+      "/settings/security",
+      "/settings/graph",
+      "/settings/files",
+      "/settings/sending",
+      "/settings/links",
+    ])
+    expect(nav.filter((link) => link.getAttribute("aria-current") === "page").map((link) => link.textContent)).toEqual([
+      he("settings.area.status"),
+    ])
+  })
+
+  it("shows the system status in English, and warns of no default address while no mail waits", async () => {
+    localStorage.setItem(LANGUAGE_KEY, "en")
+    await renderAt("/settings", {
+      "/api/setup/status": status(),
+      "/api/v1/me": admin,
+      "/api/v1/settings/status": ok(systemStatus({ intake: { waiting: 0, hasDefaultAddress: false } })),
+    })
+    await vi.waitFor(() => expect(text()).toContain(en("settings.status.intake.noDefaultTitle")))
+    expect(document.documentElement.dir).toBe("ltr")
+    expect(document.querySelector('[data-status="graph"]')?.textContent).toContain(
+      en("settings.status.state.not_checked"),
+    )
+    expect(text()).toContain(en("settings.status.notCheckedNote"))
+    expect(text()).toContain(en("settings.area.status"))
+    expect(text()).not.toContain(translateCount("en", "settings.status.intake.waitingTitle", 0))
+  })
+
+  it("shows no warning while a default address exists", async () => {
+    await renderAt("/settings", {
+      "/api/setup/status": status(),
+      "/api/v1/me": admin,
+      "/api/v1/settings/status": ok(systemStatus({ intake: { waiting: 1, hasDefaultAddress: true } })),
+    })
+    await vi.waitFor(() => expect(document.querySelector('[data-status="intake"]')?.textContent).toBe("1"))
+    expect(document.querySelector(".ui-banner-warn")).toBeNull()
+  })
+
+  it("resets a changed value to its default through the save bar", async () => {
+    await renderAt("/settings/general", {
+      "/api/setup/status": status(),
+      "/api/v1/me": admin,
+      "/api/v1/settings": ok({ settings: [view("general.defaultLocale", "en"), view("security.sessionDays", 30)] }),
+    })
+    await vi.waitFor(() => expect(text()).toContain(he("settings.changed")))
+    const reset = Array.from(document.querySelectorAll("button")).find((b) => b.className.includes("is-reset"))
+    await act(async () => reset?.click())
+    await vi.waitFor(() => expect(document.querySelector(".ui-savebar")).not.toBeNull())
+    expect(document.querySelector(".ui-savebar")?.textContent).toContain(he("savebar.save"))
+    expect(document.querySelector("button[lang=he]")?.getAttribute("aria-pressed")).toBe("true")
+    expect(document.querySelector("input[type=number]")).toBeNull()
+  })
+
+  it("locks a value the environment sets", async () => {
+    await renderAt("/settings/security", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": ok({
@@ -418,20 +546,37 @@ describe("settings", () => {
     await vi.waitFor(() => expect(text()).toContain(he("settings.env.pill")))
     expect(text()).toContain("MAANE_SESSION_DAYS")
     expect(document.querySelector<HTMLInputElement>("input[type=number]")?.disabled).toBe(true)
-    expect(text()).toContain(he("settings.changed"))
+    expect(document.querySelector("button[lang]")).toBeNull()
+  })
 
-    const reset = Array.from(document.querySelectorAll("button")).find((b) => b.className.includes("is-reset"))
-    await act(async () => reset?.click())
-    await vi.waitFor(() => expect(document.querySelector(".ui-savebar")).not.toBeNull())
-    expect(document.querySelector(".ui-savebar")?.textContent).toContain(he("savebar.save"))
-    expect(document.querySelector("button[lang=he]")?.getAttribute("aria-pressed")).toBe("true")
+  it("asks before leaving a settings page with unsaved changes for another one", async () => {
+    await renderAt("/settings/security", {
+      "/api/setup/status": status(),
+      "/api/v1/me": admin,
+      "/api/v1/settings": ok({ settings: [view("general.defaultLocale", "he"), view("security.sessionDays", 14)] }),
+    })
+    const days = await vi.waitFor(() => {
+      const input = document.querySelector<HTMLInputElement>("input[type=number]")
+      expect(input).not.toBeNull()
+      return input as HTMLInputElement
+    })
+    await act(async () => type(days, "21"))
+    expect(document.querySelector(".ui-savebar")?.textContent).toContain(translateCount("he", "savebar.count", 1))
+    await act(async () => document.querySelector<HTMLAnchorElement>('[data-settings-page="general"]')?.click())
+    await vi.waitFor(() => expect(document.querySelector("[role=alertdialog]")).not.toBeNull())
+    expect(where()).toBe("/settings/security")
+    await act(async () => document.querySelector<HTMLButtonElement>("[role=alertdialog] .ui-btn-primary")?.click())
+    await vi.waitFor(() => expect(where()).toBe("/settings/general"))
+    await vi.waitFor(() => expect(document.querySelector("button[lang=he]")).not.toBeNull())
+    expect(document.querySelector(".ui-savebar")).toBeNull()
   })
 
   it("isolates the bounce address example as one address, so it reads in order inside a Hebrew hint", async () => {
-    await renderAt("/settings", {
+    await renderAt("/settings/sending", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": ok({ settings: [view("general.defaultLocale", "he"), view("mail.bounceAddress", "")] }),
+      "/api/v1/settings/status": ok(systemStatus()),
     })
     await vi.waitFor(() => expect(text()).toContain(he("settings.sending.mail.bounceAddress.label")))
     expect(text()).toContain(`${FSI}bounces@example.com${PDI}`)
@@ -441,7 +586,7 @@ describe("settings", () => {
     let release: (answer: TransportResponse) => void = () => {}
     const loaded = (days: number) =>
       ok({ settings: [view("general.defaultLocale", "he"), view("security.sessionDays", days)] })
-    await renderAt("/settings", {
+    await renderAt("/settings/security", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": (request) =>
@@ -478,17 +623,10 @@ describe("settings", () => {
         view("files.blockedTypes", ["exe", "js"]),
       ],
     })
-  const checkedAt = "2026-11-12T08:00:00.000Z"
-  const button = (label: string) =>
-    Array.from(document.querySelectorAll("button")).find((b) => b.textContent?.trim() === label)
-  function typeArea(area: HTMLTextAreaElement, value: string) {
-    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(area, value)
-    area.dispatchEvent(new Event("input", { bubbles: true }))
-  }
 
   it("shows the scanner's self-test, and runs a connection test the worker answers", async () => {
     const id = "6f1c2f8e-1a2b-4c3d-8e9f-0a1b2c3d4e5f"
-    await renderAt("/settings", {
+    await renderAt("/settings/files", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": filesViews(),
@@ -529,10 +667,10 @@ describe("settings", () => {
   })
 
   it("checks the file fields before saving, and sends the size in bytes and the types as a list", async () => {
-    await renderAt("/settings", {
+    await renderAt("/settings/files", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
-      "/api/v1/settings": (request) => (request.method === "PUT" ? filesViews() : filesViews()),
+      "/api/v1/settings": filesViews,
       "/api/v1/settings/scanner": ok({ status: null }),
     })
     await vi.waitFor(() => expect(text()).toContain(he("settings.scanner.notChecked")))
@@ -573,16 +711,30 @@ describe("settings", () => {
         ],
       })
     let saved = false
-    await renderAt("/settings", {
+    let tested = false
+    const failed = {
+      state: "failed",
+      problem: "access_denied",
+      code: "ErrorAccessDenied",
+      status: 403,
+      checkedAt: recent(),
+    }
+    await renderAt("/settings/graph", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": (request) => {
         if (request.method === "PUT") saved = true
         return graphViews(saved)
       },
-      "/api/v1/settings/scanner": ok({ status: null }),
-      "/api/v1/settings/graph/test": { status: 202, body: { id } },
-      [`/api/v1/settings/graph/test/${id}`]: ok({
+      "/api/v1/settings/status": () =>
+        ok(
+          systemStatus({ checks: { graph: tested ? failed : notChecked, smtp2go: notChecked, failover: notChecked } }),
+        ),
+      "/api/v1/settings/checks/graph": () => {
+        tested = true
+        return { status: 202, body: { id } }
+      },
+      [`/api/v1/settings/checks/graph/${id}`]: ok({
         state: "done",
         result: {
           ok: false,
@@ -601,7 +753,11 @@ describe("settings", () => {
     const secretField = field("graph.clientSecret") as HTMLInputElement
     expect(secretField.type).toBe("password")
     expect(secretField.value).toBe("")
-    expect(text()).toContain(he("settings.graph.test.notTested"))
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-check="graph"]')?.textContent).toContain(
+        he("settings.status.state.not_checked"),
+      ),
+    )
 
     const secret = crypto.randomUUID()
     await act(async () => type(field("graph.clientId") as HTMLInputElement, "not an id"))
@@ -621,14 +777,51 @@ describe("settings", () => {
     expect(field("graph.clientSecret")?.value).toBe("")
 
     await act(async () => button(he("settings.graph.test.button"))?.click())
-    await vi.waitFor(() => expect(text()).toContain(he("settings.graph.problem.access_denied")), { timeout: 5_000 })
-    expect(text()).toContain(he("settings.graph.test.failed"))
-    expect(text()).toContain("ErrorAccessDenied")
-    expect(requests.filter((r) => r.method === "POST" && r.url.endsWith("/settings/graph/test"))).toHaveLength(1)
+    await vi.waitFor(
+      () =>
+        expect(text()).toContain(
+          he("settings.graph.test.failedToast", { problem: he("settings.graph.problem.access_denied") }),
+        ),
+      { timeout: 5_000 },
+    )
+    await vi.waitFor(() => {
+      const stored = document.querySelector('[data-check="graph"]')?.textContent ?? ""
+      expect(stored).toContain(he("settings.status.state.failed"))
+      expect(stored).toContain(he("settings.graph.problem.access_denied"))
+      expect(stored).toContain("ErrorAccessDenied")
+    })
+    expect(requests.filter((r) => r.method === "POST" && r.url.endsWith("/settings/checks/graph"))).toHaveLength(1)
+  })
+
+  it("says a test still waiting for the worker is queued, and that its result will appear in the status", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      const id = "8b3e4a0f-2c3d-4e5f-8a1b-2c3d4e5f6a70"
+      await renderAt("/settings/sending", {
+        "/api/setup/status": status(),
+        "/api/v1/me": admin,
+        "/api/v1/settings": ok({ settings: [view("general.defaultLocale", "he"), view("failover.host", "")] }),
+        "/api/v1/settings/status": ok(systemStatus()),
+        "/api/v1/settings/checks/failover": { status: 202, body: { id } },
+        [`/api/v1/settings/checks/failover/${id}`]: ok({ state: "queued", result: null }),
+      })
+      await vi.waitFor(() => expect(button(he("settings.sending.test.failover"))).toBeDefined())
+      await act(async () => button(he("settings.sending.test.failover"))?.click())
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(91_500)
+      })
+      await vi.waitFor(() => expect(text()).toContain(he("settings.status.stillQueued")))
+      expect(text()).not.toContain(he("settings.graph.test.noAnswer"))
+      expect(requests.filter((r) => r.url.startsWith(`/api/v1/settings/checks/failover/${id}`)).length).toBeGreaterThan(
+        1,
+      )
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
   it("counts no change for the same list written another way", async () => {
-    await renderAt("/settings", {
+    await renderAt("/settings/files", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": filesViews(),
@@ -767,7 +960,7 @@ describe("organizations", () => {
       locked: false,
       variable: null,
     })
-    await renderAt("/settings", {
+    await renderAt("/settings/general", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": ok({
@@ -784,7 +977,7 @@ describe("organizations", () => {
     const secret = (key: string) => ({ key, value: null, secret: true, set: made, locked: false, variable: null })
     const url = `http://127.0.0.1:8090/hooks/smtp2go/${"p".repeat(43)}`
     const token = "t".repeat(43)
-    await renderAt("/settings", {
+    await renderAt("/settings/sending", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": () => ok({ settings: [secret("smtp2go.webhookPath"), secret("smtp2go.webhookToken")] }),
@@ -1088,7 +1281,7 @@ describe("organization dialogs", () => {
 
 describe("Maane's API requests", () => {
   it("sends the request header on every change, never on a read", async () => {
-    await renderAt("/settings", {
+    await renderAt("/settings/general", {
       "/api/setup/status": status(),
       "/api/v1/me": admin,
       "/api/v1/settings": ok({ settings: [] }),
@@ -1121,7 +1314,7 @@ describe("identity changes while a page is open", () => {
       "/api/v1/me": admin,
       "/api/v1/settings": ok({ settings: [view("general.defaultLocale", "he"), view("security.sessionDays", 30)] }),
     }
-    await renderAt("/settings", answers)
+    await renderAt("/settings/security", answers)
     const days = await vi.waitFor(() => {
       const input = document.querySelector<HTMLInputElement>("input[type=number]")
       expect(input).not.toBeNull()
@@ -1355,7 +1548,7 @@ describe("an identity that comes back, and a late settings answer", () => {
             }) as unknown as TransportResponse)
           : loaded(liveDays),
     }
-    await renderAt("/settings", answers)
+    await renderAt("/settings/security", answers)
     const days = await vi.waitFor(() => {
       const input = document.querySelector<HTMLInputElement>("input[type=number]")
       expect(input).not.toBeNull()
