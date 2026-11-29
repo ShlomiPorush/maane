@@ -600,7 +600,7 @@ Test a restore before setup day, and again from time to time. Run it on another 
 
 This upgrade stops Maane for the length of a dump and a restart. A release that may run beside the one you run can be deployed without downtime instead ([section 8](#8-roll-out-a-release-without-downtime)).
 
-1. Read the release notes of the new version on the repository's Releases page. They say when `docker-compose.yml` or `.env.example` changed, and any step the host needs by hand, such as a new variable in `app.env` or a changed file under `docker/clamav/`; compare your copy with the new tag's file and do those steps before you continue. The first release with browser notifications needs the VAPID key pair in `app.env` before it starts: run [its block](#browser-notification-keys-once) with the new `version` first.
+1. Read the release notes of the new version on the repository's Releases page. They say when `docker-compose.yml` or `.env.example` changed, and any step the host needs by hand, such as a new variable in `app.env` or a changed file under `docker/clamav/`; replace your `docker-compose.yml` with the new tag's file as it is (if you changed labels or the network for another proxy setup, as section 1 describes, make the same changes in the new file), add any new line of `.env.example` to your `.env`, and do those steps before you continue. The first release with browser notifications needs the VAPID key pair in `app.env` before it starts: run [its block](#browser-notification-keys-once) with the new `version` first.
 2. Set `version`, then run the block. It pulls the new image, stops `server` and `worker`, so nothing writes to the database after the dump, then takes a dump into `~/maane/backups` (migrations only move forward: the dump is the way back), and only then sets `VERSION` in `.env` and starts the new release. When the pull fails, it stops with nothing changed. When the dump fails, it starts the stopped `server` and `worker` again on the running version, with `.env` unchanged.
 
    ```bash
@@ -633,7 +633,7 @@ This upgrade stops Maane for the length of a dump and a restart. A release that 
 
 3. Check `https://maane.example.com/healthz/ready` and sign in.
 
-To go back to an earlier version, restore the dump the block took (section 6, into an empty `postgres-data`), set the earlier `VERSION`, and start it. Starting an older version on a database that newer migrations changed is not supported. A restore loses everything after the dump, and it brings back as waiting the replies the new release sent after it: the worker sends them again when it starts.
+To go back to an earlier version, restore the dump the block took (section 6, into an empty `postgres-data`), set the earlier `VERSION`, put back that release's `docker-compose.yml` when it differs from yours, and start it. Starting an older version on a database that newer migrations changed is not supported. A restore loses everything after the dump, and it brings back as waiting the replies the new release sent after it: the worker sends them again when it starts.
 
 ## 8. Roll out a release without downtime
 
@@ -647,7 +647,7 @@ Each release's image carries two labels that tell whether it may roll out over t
 
 | Label | Value |
 |---|---|
-| `maane.compose-sha256` | The sha256 of `docker-compose.yml` at the release's tag. It differs from the running image's when the release changed that file: compare your copy with the tag's file and deploy that release with section 7. |
+| `maane.compose-sha256` | The sha256 of `docker-compose.yml` at the release's tag. It differs from the running image's when the release changed that file: deploy that release with section 7, which takes the tag's file. |
 | `maane.rollout-from` | The oldest running release this image may run beside. |
 
 `docker/rollout.txt` declares every change a release brings that matters for a rollout, one line each, `expand` or `breaking`:
@@ -666,18 +666,11 @@ docker image inspect --format '{{index .Config.Labels "maane.rollout-from"}} {{i
 
 ### What your files need
 
-Your `docker-compose.yml` and `.env` stay yours. A rollout needs these in them:
-
-- `name: maane` at the top of `docker-compose.yml`.
-- `server` and `worker` with `image: ghcr.io/shlomiporush/maane:${VERSION}`, and exactly one `VERSION=X.Y.Z` line in `.env`. A rollout changes only that line.
-- On `server` and `worker`: no `container_name`, no published port, no `network_mode: host`, no `build`, and one replica, because a rollout runs two containers of a service for a moment. Requests reach `server` through Traefik's labels.
-- `worker` keeps its own `healthcheck:` (`node dist/worker/healthcheck.js`): the health check in the image is the server's.
-- `stop_grace_period: 60s` on `server` and on `worker`, so a request in flight has a minute to finish and a reply being sent has up to 50 seconds. Docker fixes a container's stop timeout when it creates the container: add the lines, then apply them once with `env -u VERSION docker compose up -d --no-deps server worker`. The shipped `docker-compose.yml` does not set them.
-- No `pull_policy: always` on `server` or `worker`.
+The release's `docker-compose.yml`, copied as it is (section 2), and `.env` filled from `.env.example` (section 3) are what a rollout needs. A rollout changes only the one `VERSION=X.Y.Z` line in `.env`. The file gives `server` and `worker` the health check of the image and a minute to stop, so a request in flight can finish and a reply being sent has up to 50 seconds.
 
 ### How the old server leaves
 
-The image carries the label `docker-rollout.pre-stop-hook`, which docker rollout runs in the old container before it stops it: it creates `/tmp/drain` and waits 45 seconds. While that file exists, the server's health check fails, Docker marks the container unhealthy after three failed checks (about 36 seconds at the shipped interval of 10 seconds), and Traefik, which routes only to healthy containers, stops sending it requests before docker rollout stops it, and the server finishes the requests it still has. docker rollout stops the old container even when the hook could not run (for example when `docker exec` fails); then a request in its last moment can fail. A server removes `/tmp/drain` when it starts. The worker gets the same hook from the shared image: its rollout waits 45 seconds longer, and its own health check ignores the file.
+The image carries the label `docker-rollout.pre-stop-hook`, which docker rollout runs in the old container before it stops it: it creates `/tmp/drain` and waits 45 seconds. While that file exists, the server's health check fails, Docker marks the container unhealthy after three failed checks (about 36 seconds at the shipped interval of 10 seconds), and Traefik, which routes only to healthy containers, stops sending it requests before docker rollout stops it, and the server finishes the requests it still has. docker rollout stops the old container even when the hook could not run (for example when `docker exec` fails); then a request in its last moment can fail. A server removes `/tmp/drain` when it starts. The worker gets the same hook and the same health check from the shared image: its rollout waits 45 seconds longer, and in the worker the check reads its heartbeat, which ignores the file.
 
 ### The minutes in between
 
@@ -744,6 +737,8 @@ Each of `server` and `worker` should show exactly one container, `Up` and `(heal
 4. **Only its old container runs, healthy.** Roll the service out again with docker rollout, as the deployment does; it drains the old server the same way.
 
 ## What was verified
+
+The host's file as it is (2026-11-28): the tracked `docker-compose.yml`, unchanged but for an override file that gave the `traefik` network a name of its own and PostgreSQL a tmpfs, ran in a throwaway Compose project with `server`, `worker` and `postgres` (no `clamav` or Traefik). `docker compose config` showed no `healthcheck:` on `server` or `worker`, `stop_grace_period` of a minute and a tmpfs on `/tmp` on both, and their own checks on `postgres` and `clamav`. With the image of the release before this change, the server turned healthy and the worker never did. With an image built from this change, both turned healthy, the worker 22 s after it was created; the check took under half a second in each, and in the worker with an old heartbeat it failed at once on the refused connection. `/tmp/drain` turned the server unhealthy after 23 s while the worker stayed healthy, and the server was healthy again once the file was gone; a server restarted while draining started without the file and answered ready. docker rollout v0.14 then rolled out `server` and `worker`, each turning healthy and the old container removed. The image check of the stack stage refused an image without the pre-stop hook label and one without a health check. Not run here: Traefik, ClamAV, and a rollout between two different releases (the rollout of 2026-11-27 below covers that).
 
 Zero-downtime rollout (2026-11-27): a live run of section 8 in a throwaway Compose project with Traefik v3.6.2 (both routers), PostgreSQL 18.6, Mailpit as the SMTP server with STARTTLS, and two images built from this branch: A, and B with an `expand` migration (a new table) and a changed UI string. docker rollout v0.14 ran as a deployment does, `server` then `worker`, with the drain hook taken from the image's label, while a load driver went through Traefik. 15,371 requests (the health route, the setup status, the UI shell, the signed-in ticket list, and a tracked link on the link domain) had no failure, no timeout and no connection error, and both releases answered. The old server turned unhealthy 29 s after the hook ran, Traefik sent it its last request 1 s later, and it got its stop signal 16 s after that; it received no request after the signal. A 1 MB upload streamed over 20 s on the old server succeeded. 143 replies, 127 sent at once and 16 scheduled (6 of them due in the 60 s when both workers ran), were each accepted once and reached the SMTP server exactly once. All 199 job queue jobs of the run completed, none failed or stayed open, and every scheduled slot had exactly one job. B's migration ran while A still served. A page holding A's HTML got 404 for A's script from B, reloaded once by itself, and showed B's sign-in. Every container, image, network, volume and secret of the run was removed afterwards. Not run: TLS at Traefik, the host's `default@file` middleware, and the `/f/` download route.
 

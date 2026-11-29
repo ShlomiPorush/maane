@@ -760,12 +760,12 @@ The scorecard was built on 2026-11-24 for the existing project, after the founda
 | SRV-1 | Containers | `server`: the image declares a non-root runtime user | 1b.5 | code | `USER` in the Dockerfile |
 | SRV-2 | Containers | `server`: verification shows that the running process is not UID 0 | 1b.5, 1b.7 | run | The stack stage's output |
 | SRV-3 | Containers | `server`: a health check is implemented in the image or service | 1b.5 | code | The check |
-| SRV-4 | Containers | `server`: the production Compose file wires it as `healthcheck:` | 1b.5 | code | The service |
+| SRV-4 | Containers | `server`: the image declares it as `HEALTHCHECK`, which the production Compose file keeps (no `healthcheck:` of its own) | 1b.5 | run | The image check of the stack stage |
 | SRV-5 | Containers | `server`: durable data uses a literal relative bind mount in production and no named volume | 1b.5 | run | The decoded Compose output |
 | WRK-1 | Containers | `worker`: the image declares a non-root runtime user | 1b.5 | code | `USER` in the Dockerfile |
 | WRK-2 | Containers | `worker`: verification shows that the running process is not UID 0 | 1b.5, 1b.7 | run | The stack stage's output |
 | WRK-3 | Containers | `worker`: a health check is implemented in the image or service | 1b.5 | code | The check |
-| WRK-4 | Containers | `worker`: the production Compose file wires it as `healthcheck:` | 1b.5 | code | The service |
+| WRK-4 | Containers | `worker`: the same image `HEALTHCHECK` covers it (the heartbeat), which the production Compose file keeps (no `healthcheck:` of its own) | 1b.5 | run | The image check of the stack stage |
 | WRK-5 | Containers | `worker`: durable data uses a literal relative bind mount in production and no named volume | 1b.5 | run | The decoded Compose output |
 | PG-1 | Containers | `postgres`: the plan documents the third-party image's own user | 1b.5 | code | The container table |
 | PG-2 | Containers | `postgres`: verification shows that the running process is not UID 0 | 1b.5, 1b.7 | run | The stack stage's output |

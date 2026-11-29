@@ -1,3 +1,3 @@
-import { serverHealthy } from "./health.ts"
+import { containerHealthy } from "./health.ts"
 
-process.exit((await serverHealthy(Number(process.env.PORT ?? 8080))) ? 0 : 1)
+process.exit((await containerHealthy(Number(process.env.PORT ?? 8080))) ? 0 : 1)

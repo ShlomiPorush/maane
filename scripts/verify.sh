@@ -137,7 +137,7 @@ run_integration() {
 }
 
 production_compose_checks() {
-  local dir="$1" password auth keys vapid names
+  local dir="$1" password auth keys vapid names overrides
   password="$(random_hex)" auth="$(random_hex)" keys="$(random_hex)" vapid="$(random_hex)"
   cp "$REPO_ROOT/docker-compose.yml" "$dir/docker-compose.yml"
   (
@@ -167,10 +167,14 @@ production_compose_checks() {
   TOOLCHAIN_EXTRA_ARGS=(-v "$dir:/production:ro")
   names="$(in_toolchain 'jq -r ".services.postgres.environment | keys | join(\" \")" /production/resolved.json')" ||
     die "cannot read the postgres service's environment"
+  overrides="$(in_toolchain 'jq -r ".services | to_entries[] | select((.key == \"server\" or .key == \"worker\") and .value.healthcheck != null) | .key" /production/resolved.json')" ||
+    die "cannot read the health checks of server and worker"
   TOOLCHAIN_EXTRA_ARGS=()
+  [ -z "$overrides" ] ||
+    die "docker-compose.yml sets a healthcheck on $overrides, which replaces the image's own (docs/deployment.md, section 8)"
   [ "$names" = "POSTGRES_DB POSTGRES_PASSWORD POSTGRES_USER" ] ||
     die "the production postgres service gets more than its own variables: $names"
-  echo "    docker-compose.yml: valid, secrets only through env_file, postgres gets only POSTGRES_*"
+  echo "    docker-compose.yml: valid, secrets only through env_file, postgres gets only POSTGRES_*, server and worker keep the image's health check"
 }
 
 check_production_compose() {
@@ -290,6 +294,7 @@ run_stack() {
   check_production_compose
   trap cleanup_stack EXIT
   build_image "$STACK_TAG" "verify-$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo local)"
+  check_rollout_image "maane:$STACK_TAG"
   STACK_DIR="$(mktemp -d "${TMPDIR:-/tmp}/maane-verify-stack.XXXXXX")"
   ensure_stack_env "$STACK_DIR"
   ensure_vapid_keys "$STACK_DIR" "maane:$STACK_TAG"
@@ -305,6 +310,7 @@ run_stack() {
   TOOLCHAIN_EXTRA_ARGS=()
   check_non_root "$STACK_PROJECT" server worker postgres clamav
   check_hardening "$STACK_PROJECT" server worker clamav
+  check_image_health "$STACK_PROJECT"
   save_clamav_cache "$STACK_DIR"
   run_file_checks
 

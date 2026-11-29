@@ -1,5 +1,6 @@
 import { writeFile } from "node:fs/promises"
 import type { Db } from "@maane/server/db/client"
+import { WORKER_HEARTBEAT_FILE } from "@maane/server/health"
 import {
   DELIVERY_POLL,
   FILES_SWEEP,
@@ -38,10 +39,6 @@ import { type ReplySender, sendReplyJob } from "./send/sender.ts"
 import type { SmtpTimeouts } from "./send/smtp.ts"
 import { smtpTest } from "./send/test.ts"
 import { scanUpload } from "./send/uploads.ts"
-
-export const HEARTBEAT_FILE = process.env.MAANE_HEARTBEAT_FILE || "/tmp/maane-worker-heartbeat"
-
-export const HEARTBEAT_MAX_AGE_MS = 3 * 60_000
 
 const HEARTBEAT_INTERVAL_MS = 10_000
 
@@ -103,7 +100,7 @@ async function keepHeartbeat(boss: PgBoss, file: string): Promise<void> {
 
 export async function registerJobs(boss: PgBoss, options: JobOptions = {}): Promise<void> {
   await registerWork(boss, options)
-  await keepHeartbeat(boss, options.heartbeatFile ?? HEARTBEAT_FILE)
+  await keepHeartbeat(boss, options.heartbeatFile ?? WORKER_HEARTBEAT_FILE)
 }
 
 async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {

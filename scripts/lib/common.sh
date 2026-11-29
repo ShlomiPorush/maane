@@ -88,6 +88,41 @@ check_hardening() {
   done
 }
 
+ROLLOUT_PRE_STOP_HOOK="touch /tmp/drain && sleep 45"
+IMAGE_HEALTH_COMMAND=(node dist/server/healthcheck.js)
+IMAGE_HEALTHCHECK='{"Test":["CMD","node","dist/server/healthcheck.js"],"Interval":10000000000,"Timeout":5000000000,"StartPeriod":90000000000,"Retries":3}'
+
+check_rollout_image() {
+  local image="$1"
+  [ "$(docker image inspect -f '{{index .Config.Labels "docker-rollout.pre-stop-hook"}}' "$image")" = "$ROLLOUT_PRE_STOP_HOOK" ] ||
+    die "$image does not carry docker-rollout.pre-stop-hook=\"$ROLLOUT_PRE_STOP_HOOK\""
+  [ "$(docker image inspect -f '{{json .Config.Healthcheck}}' "$image")" = "$IMAGE_HEALTHCHECK" ] ||
+    die "$image does not carry the health check $IMAGE_HEALTHCHECK, whose three failures at 10 s fit in the hook's 45 s"
+  echo "    $image carries the docker rollout pre-stop hook and its health check"
+}
+
+image_health_passes() {
+  docker exec "$1" "${IMAGE_HEALTH_COMMAND[@]}"
+}
+
+check_image_health() {
+  local project="$1" server worker
+  server="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=server")"
+  worker="$(docker ps -q --filter "label=com.docker.compose.project=$project" --filter "label=com.docker.compose.service=worker")"
+  [ -n "$server" ] || die "service server is not running"
+  [ -n "$worker" ] || die "service worker is not running"
+  image_health_passes "$server" || die "the image's health check fails in server"
+  image_health_passes "$worker" || die "the image's health check fails in worker"
+  docker exec "$server" touch /tmp/drain || die "could not start a drain in server"
+  if image_health_passes "$server"; then
+    docker exec "$server" rm -f /tmp/drain
+    die "the image's health check passes in server while it drains"
+  fi
+  docker exec "$server" rm -f /tmp/drain || die "could not end the drain in server"
+  image_health_passes "$server" || die "the image's health check fails in server after its drain ended"
+  echo "    the image's health check passes in server and worker, and fails in server while it drains"
+}
+
 require_linux_dir() {
   local resolved
   resolved="$(realpath -m "$1")"
