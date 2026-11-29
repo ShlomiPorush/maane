@@ -2,6 +2,7 @@ import type { Db } from "@maane/server/db/client"
 import { intakeCursor, intakeSource, message, messagePart } from "@maane/server/db/schema"
 import { holdSourceIfCurrent, type IntakeSource } from "@maane/server/intake/source"
 import { errorFacts, log } from "@maane/server/log"
+import { hasDefaultAddress } from "@maane/server/organizations/intake"
 import { databaseError } from "@maane/server/organizations/refusal"
 import type { Settings } from "@maane/server/settings/service"
 import {
@@ -129,7 +130,13 @@ export class IntakeSync {
         failure ??= error
       }
     }
-    if (summary.stored > 0) log.info("intake stored new messages", { stored: summary.stored })
+    if (summary.stored > 0) {
+      log.info("intake stored new messages", { stored: summary.stored })
+      if (!(await hasDefaultAddress(this.#db)))
+        log.warn("the stored messages wait: no support address is the default, so none becomes a ticket", {
+          stored: summary.stored,
+        })
+    }
     if (failure) throw failure
     return summary
   }
