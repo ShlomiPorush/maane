@@ -4,6 +4,16 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+### Added
+
+- Settings opens on a System status page: whether Maane reaches Microsoft Graph, the scanner, SMTP2GO, and the backup mail server, when each was last checked and what failed, and how many messages wait in intake. A check that has not run for over two hours shows as not checked lately, and one whose settings are empty shows as not set up.
+- The connection checks run by themselves: the worker checks Microsoft Graph, SMTP2GO, and the backup mail server when it starts, every hour, and right after their settings are saved, and keeps the last result. A check signs in but sends no mail. The Test buttons stay, and the result appears both in the message and in the stored status. A test that still waits for the worker says so.
+- When no support address is the default, the System status page warns that new mail waits and links to Organizations, and the worker log names each round of stored mail that waits for one.
+
+### Changed
+
+- Settings is split into pages: General, Security, Microsoft Graph, Files and scanning, Sending mail, and Link tracking, each with its own Save and its own warning before leaving unsaved changes, under a list of the pages beside them (at the top on a phone).
+
 ## [0.1.0] - 2026-11-29
 
 ### Changed
