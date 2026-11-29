@@ -29,7 +29,6 @@ import type { ActivityPoll } from "./delivery/poll.ts"
 import { selfTestView } from "./files/self-test.ts"
 import type { FileService } from "./files/service.ts"
 import { importJob, type ZendeskImport } from "./import/run.ts"
-import type { GraphGateway } from "./intake/graph.ts"
 import { type LockPool, runExclusive } from "./intake/jobs.ts"
 import type { IntakeProcessor } from "./intake/process.ts"
 import type { WaitingFiles } from "./intake/retry.ts"
@@ -63,8 +62,6 @@ export interface SendJobs {
 
 export interface IntakeJobs {
   pool: LockPool
-  settings: Settings
-  graph: GraphGateway
   sync: IntakeSync
   process: IntakeProcessor
   retry: WaitingFiles

@@ -49,8 +49,6 @@ export async function startWorker(options: WorkerOptions = {}): Promise<{ stop()
   const sync = new IntakeSync({ db: database.db, settings, files, graph })
   const intake = {
     pool: database.pool,
-    settings,
-    graph,
     sync,
     process: new IntakeProcessor({ db: database.db, notify }),
     retry: new WaitingFiles({ db: database.db, settings, files, graph, sync }),

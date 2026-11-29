@@ -282,7 +282,7 @@ In Entra and Exchange Online (you do this; Maane changes nothing in Microsoft 36
 1. Register an application for Maane, add a client secret, and note the tenant ID, the application (client) ID, and the secret. Give the application **no** Microsoft Graph mail permission in Entra: permissions add up, and an Entra permission would bypass the limit of the next step.
 2. Limit the application to the intake mailbox with Exchange Online RBAC for Applications: a service principal for the application, a management scope that holds only the intake mailbox, and the role `Application Mail.Read` assigned to the application in that scope. Microsoft documents the cmdlets in "Role Based Access Control for Applications in Exchange Online".
 3. In Maane, open Settings, Microsoft Graph, and fill in the tenant (its ID or a domain such as `example.onmicrosoft.com`), the application ID, the client secret, and the intake mailbox; then Save changes. The secret is stored encrypted and never shown again; to replace it, type a new one. Each field can instead come from `app.env` (`MAANE_GRAPH_TENANT_ID`, `MAANE_GRAPH_CLIENT_ID`, `MAANE_GRAPH_CLIENT_SECRET`, `MAANE_GRAPH_MAILBOX`), which locks it in Settings; Maane refuses to start when the secret there reads as an example value. Maane is live from the first moment: once a default address exists (Admin, Organizations), each message in the intake mailbox opens or joins a ticket, so keep the Microsoft 365 rules pointing at Zendesk until [setup day](#setup-day-from-zendesk-to-maane), and connect Graph only after the first import.
-4. Press Test Graph. It reads only the Inbox folder's details of the saved mailbox and shows Connected, or what failed with the code Entra or Graph gave (for example `AADSTS7000215` for a wrong secret, `ErrorAccessDenied` when the application may not read the mailbox).
+4. Press Test Graph. It reads only the Inbox folder's details of the saved mailbox and shows Working, or what failed with the code Entra or Graph gave (for example `AADSTS7000215` for a wrong secret, `ErrorAccessDenied` when the application may not read the mailbox). The worker runs the same check by itself after each save, when it starts, and every hour; Settings, System status shows the last result.
 
 Within a minute the worker starts reading the mailbox. Changing the tenant or the mailbox later starts a new intake source: what Maane already took in from the old one stays, and its files that still wait for the scanner become unavailable once Graph refuses the old mailbox.
 
@@ -290,7 +290,7 @@ Within a minute the worker starts reading the mailbox. Changing the tenant or th
 
 A passing Test Graph shows that Maane can read the intake mailbox; it does not show that it can read nothing else. Do these checks once, before you point the Microsoft 365 rules at the intake mailbox, and again after any change to the application or its scope. They only read.
 
-1. **Access to the intake mailbox.** Settings, Microsoft Graph, Test Graph shows Connected for the intake mailbox.
+1. **Access to the intake mailbox.** Settings, Microsoft Graph, Test Graph shows Working for the intake mailbox.
 2. **Refusal on any other mailbox.** In Exchange Online PowerShell (`Connect-ExchangeOnline` first), set the three values in the first lines, then run the block. It stops before testing anything while a value is still the example, and it only reads:
 
    ```powershell
