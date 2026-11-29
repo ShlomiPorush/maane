@@ -246,6 +246,13 @@
       "when": 1795564792427,
       "tag": "0034_drop_message_headers",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1795989611427,
+      "tag": "0035_connection_check",
+      "breakpoints": true
     }
   ]
 }

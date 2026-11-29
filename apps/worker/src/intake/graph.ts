@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { ClientSecretCredential } from "@azure/identity"
 import type { Settings } from "@maane/server/settings/service"
-import type { GraphFolder, GraphProblem, GraphTestResult } from "@maane/shared"
+import { CHECK_SETTINGS, type GraphFolder, type GraphProblem, type GraphTestResult } from "@maane/shared"
 import { Client, GraphError } from "@microsoft/microsoft-graph-client"
 import { TokenCredentialAuthenticationProvider } from "@microsoft/microsoft-graph-client/authProviders/azureTokenCredentials"
 
@@ -18,11 +18,12 @@ export interface GraphEndpoints {
 }
 
 export async function graphConfig(settings: Settings): Promise<GraphConfig | null> {
+  const values = await settings.many(CHECK_SETTINGS.graph)
   const config = {
-    tenantId: (await settings.get("graph.tenantId")).trim(),
-    clientId: (await settings.get("graph.clientId")).trim(),
-    clientSecret: await settings.get("graph.clientSecret"),
-    mailbox: (await settings.get("graph.mailbox")).trim().toLowerCase(),
+    tenantId: values["graph.tenantId"].trim(),
+    clientId: values["graph.clientId"].trim(),
+    clientSecret: values["graph.clientSecret"],
+    mailbox: values["graph.mailbox"].trim().toLowerCase(),
   }
   return config.tenantId && config.clientId && config.clientSecret && config.mailbox ? config : null
 }

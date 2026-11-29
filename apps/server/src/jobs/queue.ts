@@ -7,14 +7,13 @@ import { errorFacts, log } from "../log.ts"
 
 export const SCANNER_SELF_TEST = "scanner-self-test"
 export const FILES_SWEEP = "files-sweep"
-export const GRAPH_TEST = "graph-test"
+export const CONNECTION_CHECK = "connection-check"
 export const INTAKE_SYNC = "intake-sync"
 export const INTAKE_PROCESS = "intake-process"
 export const INTAKE_FILES_RETRY = "intake-files-retry"
 
 export const SEND_REPLY = "send-reply"
 export const UPLOAD_SCAN = "upload-scan"
-export const SMTP_TEST = "smtp-test"
 export const DELIVERY_POLL = "delivery-poll"
 export const TIMED_ACTION = "timed-action"
 export const SNOOZE_END = "snooze-end"
@@ -35,6 +34,7 @@ export const QUEUE_OPTIONS: Record<string, Omit<Queue, "name">> = {
   [PUSH_NOTIFY]: { retryLimit: 0, expireInSeconds: 15 * 60 },
   [TIMED_ACTION]: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 5 * 60 },
   [SNOOZE_END]: { retryLimit: 5, retryDelay: 30, retryBackoff: true, expireInSeconds: 5 * 60 },
+  [CONNECTION_CHECK]: { retryLimit: 0, expireInSeconds: 5 * 60 },
   [ZENDESK_IMPORT]: { retryLimit: 5, retryDelay: 60, retryBackoff: true, expireInSeconds: 6 * 60 * 60 },
 }
 
@@ -58,8 +58,7 @@ export async function openJobQueue(connectionString: string): Promise<JobQueue> 
   boss.on("error", (error) => log.error("the job queue reported an error", errorFacts(error)))
   await boss.start()
   await boss.createQueue(SCANNER_SELF_TEST)
-  await boss.createQueue(GRAPH_TEST)
-  await boss.createQueue(SMTP_TEST)
+  await boss.createQueue(CONNECTION_CHECK, QUEUE_OPTIONS[CONNECTION_CHECK])
   await boss.createQueue(SEND_REPLY, QUEUE_OPTIONS[SEND_REPLY])
   await boss.createQueue(UPLOAD_SCAN, QUEUE_OPTIONS[UPLOAD_SCAN])
   await boss.createQueue(TIMED_ACTION, QUEUE_OPTIONS[TIMED_ACTION])

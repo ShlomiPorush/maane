@@ -30,6 +30,11 @@ export class Settings {
     return values.get(key)?.value as SettingValue<K>
   }
 
+  async many<K extends SettingKey>(keys: readonly K[]): Promise<{ [P in K]: SettingValue<P> }> {
+    const values = await this.#effective([...keys])
+    return Object.fromEntries(keys.map((key) => [key, values.get(key)?.value])) as { [P in K]: SettingValue<P> }
+  }
+
   async view(): Promise<SettingView[]> {
     const values = await this.#effective(SETTING_KEYS)
     return SETTING_KEYS.map((key) => {

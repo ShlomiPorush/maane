@@ -51,3 +51,4 @@ breaking 0032_drop_snooze_version
 breaking 0033_drop_unread_columns
 breaking 0034_drop_message_headers
 breaking pg-boss-schema-46
+expand 0035_connection_check

@@ -70,7 +70,6 @@ export async function startWorker(options: WorkerOptions = {}): Promise<{ stop()
       timeouts: options.timeouts,
     }),
     poll: new ActivityPoll({ db: database.db, settings }),
-    timeouts: options.timeouts,
   }
 
   const push = new PushNotifier({ db: database.db, vapid: config.vapid, publicUrl: config.publicUrl })
@@ -80,7 +79,8 @@ export async function startWorker(options: WorkerOptions = {}): Promise<{ stop()
     pool: database.pool,
     importer: new ZendeskImport({ db: database.db, files, archiveDir: config.archiveDir }),
   }
-  await registerJobs(boss, { files, intake, send, push, zendeskImport })
+  const checks = { db: database.db, settings, graph, timeouts: options.timeouts }
+  await registerJobs(boss, { files, intake, send, push, zendeskImport, checks })
   log.info("worker started", { version: config.version })
   return {
     async stop() {

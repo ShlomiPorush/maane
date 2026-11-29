@@ -102,11 +102,6 @@ export interface GraphTestResult {
   checkedAt: string
 }
 
-export interface GraphTestView {
-  state: "queued" | "running" | "done" | "failed"
-  result: GraphTestResult | null
-}
-
 export const TEXT_FIELDS = ["text", "html", "headers"] as const
 export type TextField = (typeof TEXT_FIELDS)[number]
 

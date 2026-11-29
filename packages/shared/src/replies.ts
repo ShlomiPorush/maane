@@ -191,8 +191,3 @@ export interface SmtpTestResult {
   response: string | null
   checkedAt: string
 }
-
-export interface SmtpTestView {
-  state: "queued" | "running" | "done" | "failed"
-  result: SmtpTestResult | null
-}

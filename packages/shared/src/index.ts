@@ -28,6 +28,21 @@ export {
   userEmail,
 } from "./auth.ts"
 export {
+  CHECK_CODE_MAX,
+  CHECK_SETTINGS,
+  CHECK_STALE_MS,
+  CHECK_STATES,
+  type CheckResultView,
+  type CheckState,
+  type CheckTestView,
+  CONNECTION_CHECKS,
+  type ConnectionCheck,
+  checkState,
+  checksFor,
+  type ScannerSummaryView,
+  type SystemStatusView,
+} from "./checks.ts"
+export {
   DELIVERY_DETAIL_MAX,
   DELIVERY_POLL_MAX_AGE_DAYS,
   DELIVERY_SOURCES,
@@ -83,7 +98,6 @@ export {
   type GraphFolder,
   type GraphProblem,
   type GraphTestResult,
-  type GraphTestView,
   INTAKE_OUTCOMES,
   INTAKE_REASONS,
   type IntakeOutcome,
@@ -167,7 +181,6 @@ export {
   SMTP_PROBLEMS,
   type SmtpProblem,
   type SmtpTestResult,
-  type SmtpTestView,
   type UnmatchedDelivery,
   UPLOAD_STATUSES,
   type UploadStatus,

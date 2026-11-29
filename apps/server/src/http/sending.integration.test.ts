@@ -1,9 +1,8 @@
 import { userEmail } from "@maane/shared"
 import { eq } from "drizzle-orm"
-import { PgBoss } from "pg-boss"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { auditLog, authUser, organization } from "../db/schema.ts"
-import { type JobQueue, openJobQueue, SMTP_TEST } from "../jobs/queue.ts"
+import { type JobQueue, openJobQueue } from "../jobs/queue.ts"
 import { createTestApp } from "../testing/app.ts"
 import { nextIp, TestBrowser, testPassword } from "../testing/browser.ts"
 import { createTestDatabase } from "../testing/db.ts"
@@ -11,7 +10,6 @@ import { createTestDatabase } from "../testing/db.ts"
 let database: Awaited<ReturnType<typeof createTestDatabase>>
 let queue: JobQueue
 let app: ReturnType<typeof createTestApp>
-let worker: PgBoss
 const password = testPassword()
 
 beforeEach(async () => {
@@ -19,11 +17,8 @@ beforeEach(async () => {
   queue = await openJobQueue(database.url)
   app = createTestApp(database, {}, queue)
   await app.ready
-  worker = new PgBoss({ connectionString: database.url, schema: "pgboss", supervise: false, schedule: false })
-  await worker.start()
 })
 afterEach(async () => {
-  await worker.stop({ graceful: false })
   await queue.stop()
   await app.close()
   await database.drop()
@@ -112,32 +107,7 @@ describe("an organization's signature", () => {
   })
 })
 
-describe("the SMTP connection tests", () => {
-  it("queue a test of one server for the worker and read its result; agents may not", async () => {
-    const admin = await firstAdmin()
-    const queued = await admin.call("POST", "/api/v1/settings/smtp/failover/test")
-    expect(queued.status).toBe(202)
-    const id = queued.json.id as string
-    const [job] = await worker.fetch<{ provider: string }>(SMTP_TEST)
-    expect(job?.data).toEqual({ provider: "failover" })
-    const output = {
-      provider: "failover",
-      ok: false,
-      problem: "auth",
-      code: "EAUTH",
-      response: "535 5.7.8 Authentication failed",
-      checkedAt: "2026-11-13T10:00:00.000Z",
-    }
-    await worker.complete(SMTP_TEST, id, output)
-    expect((await admin.call("GET", `/api/v1/settings/smtp/test/${id}`)).json).toEqual({
-      state: "done",
-      result: output,
-    })
-    expect((await admin.call("POST", "/api/v1/settings/smtp/other/test")).status).toBe(404)
-    const { b } = await agent(admin)
-    expect((await b.call("POST", "/api/v1/settings/smtp/smtp2go/test")).status).toBe(403)
-  })
-
+describe("the sending settings", () => {
   it("never returns a stored password, and shows the variable that locks a field", async () => {
     const admin = await firstAdmin()
     const secret = testPassword()
