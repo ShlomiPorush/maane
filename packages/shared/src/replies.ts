@@ -188,11 +188,5 @@ export interface SmtpTestResult {
   ok: boolean
   problem: SmtpProblem | null
   code: string | null
-  response: string | null
   checkedAt: string
-}
-
-export interface SmtpTestView {
-  state: "queued" | "running" | "done" | "failed"
-  result: SmtpTestResult | null
 }

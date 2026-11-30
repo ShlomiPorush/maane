@@ -3,8 +3,6 @@ import type { Provider, SmtpProblem, SmtpTestResult } from "@maane/shared"
 import { createTransport } from "nodemailer"
 import { SMTP_TIMEOUTS, type SmtpTimeouts, smtpConfig } from "./smtp.ts"
 
-const RESPONSE_MAX = 500
-
 function problemOf(code: string | undefined): SmtpProblem {
   if (code === "EAUTH" || code === "ENOAUTH") return "auth"
   if (code === "ETLS") return "tls"
@@ -19,8 +17,7 @@ export async function smtpTest(
 ): Promise<SmtpTestResult> {
   const checkedAt = () => new Date().toISOString()
   const config = await smtpConfig(settings, provider)
-  if (!config)
-    return { provider, ok: false, problem: "not_configured", code: null, response: null, checkedAt: checkedAt() }
+  if (!config) return { provider, ok: false, problem: "not_configured", code: null, checkedAt: checkedAt() }
   const transporter = createTransport({
     host: config.host,
     port: config.port,
@@ -36,15 +33,14 @@ export async function smtpTest(
   })
   try {
     await transporter.verify()
-    return { provider, ok: true, problem: null, code: null, response: null, checkedAt: checkedAt() }
+    return { provider, ok: true, problem: null, code: null, checkedAt: checkedAt() }
   } catch (error) {
-    const failure = error as { code?: string; response?: string }
+    const failure = error as { code?: string }
     return {
       provider,
       ok: false,
       problem: problemOf(failure.code),
       code: failure.code ?? null,
-      response: typeof failure.response === "string" ? failure.response.slice(0, RESPONSE_MAX) : null,
       checkedAt: checkedAt(),
     }
   } finally {

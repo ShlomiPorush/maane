@@ -1,5 +1,5 @@
 import type { Settings } from "@maane/server/settings/service"
-import { type Provider, SMTP_TLS_PORTS, type SmtpSecurity } from "@maane/shared"
+import { CHECK_SETTINGS, type Provider, SMTP_TLS_PORTS, type SmtpSecurity } from "@maane/shared"
 import SMTPConnection, { type SMTPConnectionSendInfo } from "nodemailer/lib/smtp-connection"
 
 export interface SmtpConfig {
@@ -13,19 +13,21 @@ export interface SmtpConfig {
 
 export async function smtpConfig(settings: Settings, provider: Provider): Promise<SmtpConfig | null> {
   if (provider === "smtp2go") {
-    const host = await settings.get("smtp2go.host")
-    const port = await settings.get("smtp2go.port")
-    const user = await settings.get("smtp2go.user")
-    const password = await settings.get("smtp2go.password")
+    const values = await settings.many(CHECK_SETTINGS.smtp2go)
+    const host = values["smtp2go.host"]
+    const port = values["smtp2go.port"]
+    const user = values["smtp2go.user"]
+    const password = values["smtp2go.password"]
     if (!host || !user || !password) return null
     return { provider, host, port, secure: SMTP_TLS_PORTS.includes(port), user, password }
   }
-  const host = await settings.get("failover.host")
-  const user = await settings.get("failover.user")
-  const password = await settings.get("failover.password")
+  const values = await settings.many(CHECK_SETTINGS.failover)
+  const host = values["failover.host"]
+  const user = values["failover.user"]
+  const password = values["failover.password"]
   if (!host || Boolean(user) !== Boolean(password)) return null
-  const security: SmtpSecurity = await settings.get("failover.security")
-  return { provider, host, port: await settings.get("failover.port"), secure: security === "tls", user, password }
+  const security: SmtpSecurity = values["failover.security"]
+  return { provider, host, port: values["failover.port"], secure: security === "tls", user, password }
 }
 
 export interface SmtpTimeouts {

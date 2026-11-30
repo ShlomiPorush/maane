@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { translate } from "../i18n/i18n.tsx"
 import { describe as describeEntry } from "./AuditPage.tsx"
-import { parseSetting } from "./SettingsPage.tsx"
+import { parseSetting } from "./settings/values.ts"
 import { type ListedUser, userActions } from "./UsersPage.tsx"
 
 const user = (over: Partial<ListedUser>): ListedUser => ({

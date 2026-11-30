@@ -3,15 +3,16 @@ import { readdir, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { SYSTEM } from "@maane/server/audit"
 import { auditLog, intakeCursor, intakeSource, message, storedFile } from "@maane/server/db/schema"
+import { log } from "@maane/server/log"
 import { createSettingsCipher } from "@maane/server/settings/crypto"
 import { Settings } from "@maane/server/settings/service"
 import { MEGABYTE } from "@maane/shared"
 import { eq, sql } from "drizzle-orm"
-import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
+import { graphTest } from "../checks.ts"
 import { eicar } from "../files/samples.ts"
 import { clamdScanner, type Scanner } from "../files/scanner.ts"
 import { sha256Of } from "../files/service.ts"
-import { graphTest } from "../jobs.ts"
 import { refusedAddress, type StandInClamd, startStandInClamd } from "../testing/clamd.ts"
 import { type IntakeHarness, startIntake } from "../testing/intake.ts"
 import { encodedWord, fromCodePoints, INVOICE, mime, SHALOM, SHALOM_OLAM } from "../testing/mime.ts"
@@ -298,6 +299,29 @@ describe("stage one: delta paging, the cursor, and vanished items", () => {
     await h.organization("Example Support", [{ value: "support@example.com", isDefault: true }])
     await h.processor.run()
     expect((await h.messageOf(cesu)).state).toBe("processed")
+  })
+})
+
+describe("mail that waits for a default support address", () => {
+  it("is named once per round that stores it, and no more once a default address exists", async () => {
+    const h = await start()
+    const warn = vi.spyOn(log, "warn")
+    const waiting = () => warn.mock.calls.filter(([text]) => text.includes("no support address is the default"))
+    try {
+      h.graph.add(mime({ subject: "first" }))
+      h.graph.add(mime({ subject: "second" }))
+      expect(await h.sync.run()).toMatchObject({ stored: 2 })
+      expect(waiting()).toEqual([[expect.any(String), { stored: 2 }]])
+      expect(await h.sync.run()).toMatchObject({ stored: 0 })
+      expect(await h.processor.run()).toEqual({ processed: 0, failed: 0 })
+      expect(waiting()).toHaveLength(1)
+      await h.organization("Example Support", [{ value: "help@example.com", isDefault: true }])
+      h.graph.add(mime({ subject: "third" }))
+      expect(await h.sync.run()).toMatchObject({ stored: 1 })
+      expect(waiting()).toHaveLength(1)
+    } finally {
+      warn.mockRestore()
+    }
   })
 })
 
@@ -728,7 +752,6 @@ describe("the Graph connection test", () => {
     expect(await graphTest(h.settings, h.gateway)).toMatchObject({
       ok: true,
       problem: null,
-      mailbox: h.graph.mailbox,
     })
     const graphRequests = h.graph.requests.slice(before).filter((line) => line.includes("/v1.0/"))
     expect(graphRequests).toHaveLength(1)

@@ -228,6 +228,15 @@ export const scannerCheck = pgTable(
   (t) => [check("scanner_check_one_row", sql`${t.id} = 1`)],
 )
 
+export const connectionCheck = pgTable("connection_check", {
+  name: text("name").primaryKey(),
+  ok: boolean("ok").notNull(),
+  problem: text("problem"),
+  code: text("code"),
+  status: integer("status"),
+  startedAt: at("started_at").notNull(),
+})
+
 export const intakeSource = pgTable(
   "intake_source",
   {

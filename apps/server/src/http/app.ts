@@ -4,14 +4,15 @@ import type { HttpBindings } from "@hono/node-server"
 import { serveStatic } from "@hono/node-server/serve-static"
 import {
   AGENT_NAME_MAX,
+  type CheckTestView,
+  CONNECTION_CHECKS,
+  type ConnectionCheck,
+  checksFor,
   GRAPH_PROBLEMS,
-  type GraphTestView,
-  PROVIDERS,
   SCANNER_CHECKS,
   type ScannerStatusView,
   type ScannerTestView,
   SMTP_PROBLEMS,
-  type SmtpTestView,
   type WebhookSecretsView,
 } from "@maane/shared"
 import { APIError } from "better-auth/api"
@@ -24,7 +25,7 @@ import type { SetupWindow } from "../auth/setup-window.ts"
 import type { Db } from "../db/client.ts"
 import { auditLog, authUser, scannerCheck } from "../db/schema.ts"
 import { Imports } from "../imports/service.ts"
-import { GRAPH_TEST, type JobQueue, SCANNER_SELF_TEST, SMTP_TEST } from "../jobs/queue.ts"
+import { CONNECTION_CHECK, type JobQueue, SCANNER_SELF_TEST } from "../jobs/queue.ts"
 import { Geo } from "../links/geo.ts"
 import { Links } from "../links/service.ts"
 import { errorFacts, log, loggedPath } from "../log.ts"
@@ -33,6 +34,7 @@ import { Refusal } from "../organizations/refusal.ts"
 import { Organizations } from "../organizations/service.ts"
 import { Replies } from "../replies/service.ts"
 import { type Settings, SettingsError } from "../settings/service.ts"
+import { systemStatus } from "../settings/status.ts"
 import { clientIp, rememberClient, trustOf, withClientAddress } from "./client.ts"
 import { hookRoutes } from "./hooks.ts"
 import { importRoutes } from "./imports.ts"
@@ -71,23 +73,15 @@ const selfTestOutput = z.object({
   checkedAt: z.string(),
 })
 
-const graphTestOutput = z.object({
-  ok: z.boolean(),
-  problem: z.enum(GRAPH_PROBLEMS).nullable(),
-  code: z.string().nullable(),
-  status: z.number().int().nullable(),
-  mailbox: z.string(),
-  checkedAt: z.string(),
-})
+const checkOutput = (check: ConnectionCheck) =>
+  z.object({
+    ok: z.boolean(),
+    problem: z.enum(check === "graph" ? GRAPH_PROBLEMS : SMTP_PROBLEMS).nullable(),
+    code: z.string().nullable(),
+    status: z.number().int().nullable(),
+  })
 
-const smtpTestOutput = z.object({
-  provider: z.enum(PROVIDERS),
-  ok: z.boolean(),
-  problem: z.enum(SMTP_PROBLEMS).nullable(),
-  code: z.string().nullable(),
-  response: z.string().nullable(),
-  checkedAt: z.string(),
-})
+const isCheck = (name: string): name is ConnectionCheck => (CONNECTION_CHECKS as readonly string[]).includes(name)
 
 const hiddenPoint = (code: number) =>
   code < 0x20 ||
@@ -237,6 +231,10 @@ export function createApp(ctx: AppContext) {
         .send(SCANNER_SELF_TEST)
         .catch((error) => log.warn("could not queue the scanner self-test", errorFacts(error)))
     }
+    for (const check of checksFor(Object.keys(parsed.data)))
+      await ctx.jobs
+        .send(CONNECTION_CHECK, { check })
+        .catch((error) => log.warn("could not queue a connection check", { check, ...errorFacts(error) }))
     return c.json({ settings: await ctx.settings.view() })
   })
 
@@ -272,38 +270,24 @@ export function createApp(ctx: AppContext) {
     return c.json(view)
   })
 
-  api.post("/settings/graph/test", adminOnly, async (c) => {
-    const id = await ctx.jobs.send(GRAPH_TEST)
+  api.get("/settings/status", adminOnly, async (c) => c.json(await systemStatus(ctx.db, ctx.settings)))
+
+  api.post("/settings/checks/:check", adminOnly, async (c) => {
+    const check = c.req.param("check")
+    if (!isCheck(check)) return c.json({ error: "not_found" }, 404)
+    const id = await ctx.jobs.send(CONNECTION_CHECK, { check })
     return c.json({ id }, 202)
   })
 
-  api.get("/settings/graph/test/:id", adminOnly, async (c) => {
+  api.get("/settings/checks/:check/:id", adminOnly, async (c) => {
+    const check = c.req.param("check")
     const id = c.req.param("id")
-    const job = JOB_ID.test(id) ? await ctx.jobs.job(GRAPH_TEST, id) : null
+    if (!isCheck(check) || !JOB_ID.test(id)) return c.json({ error: "not_found" }, 404)
+    const job = await ctx.jobs.job(CONNECTION_CHECK, id)
     if (!job) return c.json({ error: "not_found" }, 404)
     const state = TEST_STATES[job.state] ?? "failed"
-    const output = state === "done" ? graphTestOutput.safeParse(job.output) : null
-    const view: GraphTestView = {
-      state: output && !output.success ? "failed" : state,
-      result: output?.success ? output.data : null,
-    }
-    return c.json(view)
-  })
-
-  api.post("/settings/smtp/:provider/test", adminOnly, async (c) => {
-    const provider = c.req.param("provider")
-    if (!(PROVIDERS as readonly string[]).includes(provider)) return c.json({ error: "not_found" }, 404)
-    const id = await ctx.jobs.send(SMTP_TEST, { provider })
-    return c.json({ id }, 202)
-  })
-
-  api.get("/settings/smtp/test/:id", adminOnly, async (c) => {
-    const id = c.req.param("id")
-    const job = JOB_ID.test(id) ? await ctx.jobs.job(SMTP_TEST, id) : null
-    if (!job) return c.json({ error: "not_found" }, 404)
-    const state = TEST_STATES[job.state] ?? "failed"
-    const output = state === "done" ? smtpTestOutput.safeParse(job.output) : null
-    const view: SmtpTestView = {
+    const output = state === "done" ? checkOutput(check).safeParse(job.output) : null
+    const view: CheckTestView = {
       state: output && !output.success ? "failed" : state,
       result: output?.success ? output.data : null,
     }

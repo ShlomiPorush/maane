@@ -491,8 +491,6 @@ describe("the source and the queue", () => {
         files: h.files,
         intake: {
           pool: h.database.pool,
-          settings: h.settings,
-          graph: h.gateway,
           sync: h.sync,
           process: h.processor,
           retry: h.retry,

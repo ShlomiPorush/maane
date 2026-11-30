@@ -7,6 +7,7 @@ import {
   ACTION_REASONS,
   ADDRESS_KINDS,
   AUTOMATED_SIGNS,
+  CHECK_STATES,
   DELIVERY_STATUSES,
   DEVICE_TYPES,
   emptyImportCounts,
@@ -44,7 +45,7 @@ import {
 import { describe, expect, it } from "vitest"
 import { ERROR_TEXT, STATUS_TEXT } from "./api/errors.ts"
 import { AUDIT_ACTIONS } from "./pages/AuditPage.tsx"
-import { labelKey, SETTING_ROWS } from "./pages/SettingsPage.tsx"
+import { labelKey, SETTING_ROWS, SETTINGS_PAGES } from "./pages/settings/values.ts"
 import { NAV } from "./shell/navigation.ts"
 import { THEMES } from "./shell/theme.ts"
 
@@ -322,6 +323,9 @@ const DYNAMIC_FAMILIES: Record<string, readonly string[]> = {
   "settings.sending.test.": PROVIDERS,
   "settings.linkTracking.mode.": LINK_TRACKING,
   "settings.linkTracking.explain.": LINK_TRACKING,
+  "settings.area.": SETTINGS_PAGES,
+  "settings.areaIntro.": SETTINGS_PAGES,
+  "settings.status.state.": CHECK_STATES,
   "links.kind.": ["url", "file"],
   "links.device.": DEVICE_TYPES,
   "links.scannerReason.": SCANNER_REASONS,
@@ -517,8 +521,13 @@ describe("the server's Content Security Policy holds", () => {
 })
 
 describe("settings", () => {
-  it("every setting the server registers has a place on the Settings page", () => {
-    expect([...SETTING_KEYS].sort()).toEqual([...SETTING_ROWS].sort())
+  it("every setting the server registers has a place on one settings page, and only one", () => {
+    expect([...SETTING_ROWS].sort()).toEqual([...SETTING_KEYS].sort())
+  })
+
+  it("every settings area is a routed page", () => {
+    for (const page of SETTINGS_PAGES.filter((page) => page !== "status"))
+      expect(routes).toContain(`path: "/settings/${page}"`)
   })
 })
 

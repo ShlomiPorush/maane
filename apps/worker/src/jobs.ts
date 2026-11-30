@@ -2,9 +2,9 @@ import { writeFile } from "node:fs/promises"
 import type { Db } from "@maane/server/db/client"
 import { WORKER_HEARTBEAT_FILE } from "@maane/server/health"
 import {
+  CONNECTION_CHECK,
   DELIVERY_POLL,
   FILES_SWEEP,
-  GRAPH_TEST,
   INTAKE_FILES_RETRY,
   INTAKE_PROCESS,
   INTAKE_SYNC,
@@ -12,7 +12,6 @@ import {
   QUEUE_OPTIONS,
   SCANNER_SELF_TEST,
   SEND_REPLY,
-  SMTP_TEST,
   SNOOZE_END,
   TIMED_ACTION,
   TIMED_RECOVER,
@@ -22,27 +21,27 @@ import {
 import { errorFacts, log } from "@maane/server/log"
 import type { Settings } from "@maane/server/settings/service"
 import { snoozeEnded } from "@maane/server/tickets/snooze"
-import { type GraphTestResult, PROVIDERS, type Provider } from "@maane/shared"
+import { CONNECTION_CHECKS, type ConnectionCheck } from "@maane/shared"
 import type { PgBoss } from "pg-boss"
 import { requeueOverdue, TimedActions, timedActionJob } from "./actions/run.ts"
+import { type ConnectionChecks, runConnectionCheck } from "./checks.ts"
 import type { ActivityPoll } from "./delivery/poll.ts"
 import { selfTestView } from "./files/self-test.ts"
 import type { FileService } from "./files/service.ts"
 import { importJob, type ZendeskImport } from "./import/run.ts"
-import { type GraphGateway, graphConfig } from "./intake/graph.ts"
 import { type LockPool, runExclusive } from "./intake/jobs.ts"
 import type { IntakeProcessor } from "./intake/process.ts"
 import type { WaitingFiles } from "./intake/retry.ts"
 import type { IntakeSync } from "./intake/sync.ts"
 import { type PushNotifier, pushNotifyJob } from "./notify/push.ts"
 import { type ReplySender, sendReplyJob } from "./send/sender.ts"
-import type { SmtpTimeouts } from "./send/smtp.ts"
-import { smtpTest } from "./send/test.ts"
 import { scanUpload } from "./send/uploads.ts"
 
 const HEARTBEAT_INTERVAL_MS = 10_000
 
 const HEARTBEAT = "heartbeat"
+
+export const CONNECTION_CHECK_CRON = "17 * * * *"
 
 export interface JobOptions {
   heartbeatFile?: string
@@ -51,6 +50,7 @@ export interface JobOptions {
   send?: SendJobs
   push?: PushNotifier
   zendeskImport?: { pool: LockPool; importer: ZendeskImport }
+  checks?: ConnectionChecks
 }
 
 export interface SendJobs {
@@ -58,30 +58,13 @@ export interface SendJobs {
   settings: Settings
   sender: ReplySender
   poll?: ActivityPoll
-  timeouts?: SmtpTimeouts
 }
 
 export interface IntakeJobs {
   pool: LockPool
-  settings: Settings
-  graph: GraphGateway
   sync: IntakeSync
   process: IntakeProcessor
   retry: WaitingFiles
-}
-
-export async function graphTest(settings: Settings, graph: GraphGateway): Promise<GraphTestResult> {
-  const config = await graphConfig(settings)
-  if (!config)
-    return {
-      ok: false,
-      problem: "not_configured",
-      code: null,
-      status: null,
-      mailbox: (await settings.get("graph.mailbox")).toLowerCase(),
-      checkedAt: new Date().toISOString(),
-    }
-  return graph.test(config)
 }
 
 async function keepHeartbeat(boss: PgBoss, file: string): Promise<void> {
@@ -107,7 +90,7 @@ async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {
   const files = options.files
   if (!files) return
   await boss.createQueue(SCANNER_SELF_TEST)
-  await boss.schedule(SCANNER_SELF_TEST, "7 * * * *")
+  await boss.schedule(SCANNER_SELF_TEST, "*/5 * * * *")
   await boss.work(SCANNER_SELF_TEST, async () => selfTestView(await files.selfTest()))
   await boss.createQueue(FILES_SWEEP)
   await boss.schedule(FILES_SWEEP, "37 3 * * *")
@@ -118,7 +101,6 @@ async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {
   if (send) {
     await boss.createQueue(SEND_REPLY, QUEUE_OPTIONS[SEND_REPLY])
     await boss.createQueue(UPLOAD_SCAN, QUEUE_OPTIONS[UPLOAD_SCAN])
-    await boss.createQueue(SMTP_TEST)
     await boss.work<{ messageId?: unknown }>(SEND_REPLY, async ([job]) => {
       const id = job?.data.messageId
       if (typeof id === "string") return { state: await sendReplyJob(send.sender, id) }
@@ -126,11 +108,6 @@ async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {
     await boss.work<{ uploadId?: unknown }>(UPLOAD_SCAN, async ([job]) => {
       const id = job?.data.uploadId
       if (typeof id === "string") return { status: await scanUpload(send.db, files, id) }
-    })
-    await boss.work<{ provider?: unknown }>(SMTP_TEST, async ([job]) => {
-      const provider = job?.data.provider
-      if ((PROVIDERS as readonly unknown[]).includes(provider))
-        return smtpTest(send.settings, provider as Provider, send.timeouts)
     })
     const actions = new TimedActions({
       db: send.db,
@@ -178,10 +155,22 @@ async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {
     await boss.work(PUSH_NOTIFY, async ([job]) => pushNotifyJob(push, job?.data))
   }
 
+  const checks = options.checks
+  if (checks) {
+    await boss.createQueue(CONNECTION_CHECK, QUEUE_OPTIONS[CONNECTION_CHECK])
+    await boss.work<{ check?: unknown }>(CONNECTION_CHECK, { localConcurrency: 3 }, async ([job]) => {
+      const check = job?.data.check
+      if ((CONNECTION_CHECKS as readonly unknown[]).includes(check))
+        return runConnectionCheck(checks, check as ConnectionCheck)
+    })
+    for (const check of CONNECTION_CHECKS) {
+      await boss.schedule(CONNECTION_CHECK, CONNECTION_CHECK_CRON, { check }, { key: check })
+      await boss.send(CONNECTION_CHECK, { check })
+    }
+  }
+
   const intake = options.intake
   if (!intake) return
-  await boss.createQueue(GRAPH_TEST)
-  await boss.work(GRAPH_TEST, async () => graphTest(intake.settings, intake.graph))
   await boss.createQueue(INTAKE_SYNC, {
     policy: "exclusive",
     expireInSeconds: 30 * 60,
