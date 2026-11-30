@@ -32,6 +32,7 @@ export {
   CHECK_SETTINGS,
   CHECK_STALE_MS,
   CHECK_STATES,
+  type CheckOutcome,
   type CheckResultView,
   type CheckState,
   type CheckTestView,

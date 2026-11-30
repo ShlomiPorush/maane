@@ -188,6 +188,5 @@ export interface SmtpTestResult {
   ok: boolean
   problem: SmtpProblem | null
   code: string | null
-  response: string | null
   checkedAt: string
 }

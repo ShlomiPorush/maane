@@ -90,7 +90,7 @@ async function registerWork(boss: PgBoss, options: JobOptions): Promise<void> {
   const files = options.files
   if (!files) return
   await boss.createQueue(SCANNER_SELF_TEST)
-  await boss.schedule(SCANNER_SELF_TEST, "7 * * * *")
+  await boss.schedule(SCANNER_SELF_TEST, "*/5 * * * *")
   await boss.work(SCANNER_SELF_TEST, async () => selfTestView(await files.selfTest()))
   await boss.createQueue(FILES_SWEEP)
   await boss.schedule(FILES_SWEEP, "37 3 * * *")

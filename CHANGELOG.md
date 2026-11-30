@@ -6,8 +6,8 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 
 ### Added
 
-- Settings opens on a System status page: whether Maane reaches Microsoft Graph, the scanner, SMTP2GO, and the backup mail server, when each was last checked and what failed, and how many messages wait in intake. A check that has not run for over two hours shows as not checked lately, and one whose settings are empty shows as not set up.
-- The connection checks run by themselves: the worker checks Microsoft Graph, SMTP2GO, and the backup mail server when it starts, every hour, and right after their settings are saved, and keeps the last result. A check signs in but sends no mail. The Test buttons stay, and the result appears both in the message and in the stored status. A test that still waits for the worker says so.
+- Settings opens on a System status page: whether Maane reaches Microsoft Graph, the scanner, SMTP2GO, and the backup mail server, when each was last checked and what failed, and how many messages wait in intake. A check that has not run for over two hours shows as not checked lately, one whose settings are empty shows as not set up, and one whose settings were saved after it ran shows as settings changed until the new check finishes.
+- The connection checks run by themselves: the worker checks Microsoft Graph, SMTP2GO, and the backup mail server when it starts, every hour, and right after their settings are saved, and keeps the last result. A check signs in but sends no mail. The Test buttons stay, and the result appears both in the message and in the stored status. A test that still waits for the worker says so. The scanner's self-test now runs every five minutes instead of every hour, so a scanner that was still loading its signatures when the worker started shows as working within minutes.
 - When no support address is the default, the System status page warns that new mail waits and links to Organizations, and the worker log names each round of stored mail that waits for one.
 
 ### Changed

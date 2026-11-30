@@ -898,7 +898,7 @@ describe("the SMTP connection test", () => {
     expect(await smtpTest(workerSettings(), "failover", QUICK)).toMatchObject({ ok: true, provider: "failover" })
     expect(
       await smtpTest(workerSettings({ "smtp2go.password": `${smtp2go.password}x` }), "smtp2go", QUICK),
-    ).toMatchObject({ ok: false, problem: "auth", code: "EAUTH", response: expect.stringMatching(/^535 /) })
+    ).toMatchObject({ ok: false, problem: "auth", code: "EAUTH" })
     expect(await smtpTest(workerSettings({ "failover.host": "" }), "failover", QUICK)).toMatchObject({
       ok: false,
       problem: "not_configured",

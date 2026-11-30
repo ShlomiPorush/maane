@@ -288,7 +288,7 @@ Settings opens on System status. It shows, for each check, its last result and w
 - **SMTP2GO** and **Backup mail server**: whether Maane can sign in to each ([Connect sending](#connect-sending)).
 - **Intake**: how many messages wait for a default support address ([What must exist for mail to appear](#what-must-exist-for-mail-to-appear)).
 
-The worker runs the checks when it starts, every hour, and right after you save the settings a check uses. A result older than two hours shows as stale: the worker is probably not running. Check it with `cd "$HOME/maane" && docker compose ps worker && docker compose logs --tail 50 worker`.
+The worker runs the connection checks when it starts, every hour, and right after you save the settings a check uses, and the scanner's self-test when it starts and every five minutes. A check whose settings were saved after it ran shows as Settings changed until the new check finishes. A result older than two hours shows as stale: the worker is probably not running. Check it with `cd "$HOME/maane" && docker compose ps worker && docker compose logs --tail 50 worker`.
 
 ### What to set up next, and in which order
 
@@ -306,7 +306,7 @@ To scan with a clamd you already run instead of the bundled one, set Settings > 
 
 - `AlertEncrypted yes`, `AlertEncryptedArchive yes`, and `AlertEncryptedDoc yes`. Maane's self-test proves these: the scanner fails it otherwise, and counts as unavailable.
 - `AlertExceedsMax yes`. No sample can prove this one, so check it yourself: without it, a file beyond a scan limit comes back clean instead of not fully scanned.
-- `StreamMaxLength` at least Settings > Files and scanning > Largest file (50 MB by default, at most 100 MB). A longer stream is refused, not scanned, and the file waits.
+- `StreamMaxLength` at least Settings > Files and scanning > Largest file (MB) (50 MB by default, at most 100 MB). A longer stream is refused, not scanned, and the file waits.
 - A `TCPSocket` the worker can reach, and nothing else listening on it: clamd has no authentication, so keep it off any network but the one it shares with Maane.
 
 ### Connect Microsoft Graph
@@ -356,7 +356,7 @@ This step gives the application the Exchange role `Application Mail.Read` for th
    Connect-ExchangeOnline
    ```
 
-2. Set the four values at the top of the block, then paste the whole block. It stops before it changes anything while a value is still the example, and when it cannot find the intake mailbox's directory ID. Then it creates three objects in this order: the service principal (Exchange's pointer to the Entra application), a management scope that holds only the intake mailbox, and the role assignment that joins them. Last, it tests the result on the intake mailbox and on one other mailbox:
+2. Set the four values at the top of the block, then paste the whole block. It stops before it changes anything while a value is still the example, and when it cannot find the intake mailbox's directory ID. Then it creates, in this order, each of three objects that does not exist yet: the service principal (Exchange's pointer to the Entra application), a management scope that holds only the intake mailbox, and the role assignment that joins them. When a scope of that name already exists but names another mailbox, it stops before the role assignment. Last, it tests the result on the intake mailbox and on one other mailbox. If it stopped halfway, fix what its error names and run the whole block again: it skips what an earlier run created.
 
    ```powershell
    & {
@@ -365,6 +365,8 @@ This step gives the application the Exchange role `Application Mail.Read` for th
      $spObjectId = '00000000-0000-0000-0000-000000000000'   # Enterprise applications Object ID, step 1, item 5
      $intake     = 'maane@example.com'                       # the intake mailbox
      $other      = 'someone@example.com'                     # any other mailbox of the tenant, only for the test
+     $scopeName      = 'Maane intake mailbox'
+     $assignmentName = 'Maane intake Mail.Read'
      if ($appId -eq '00000000-0000-0000-0000-000000000000' -or $spObjectId -eq '00000000-0000-0000-0000-000000000000' -or
          $intake -like '*@example.com' -or $other -like '*@example.com') {
        throw 'Set $appId, $spObjectId, $intake, and $other to your values first. Nothing was changed.'
@@ -373,22 +375,24 @@ This step gives the application the Exchange role `Application Mail.Read` for th
      if ($mailboxId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') {
        throw "Found no directory ID for $intake. Nothing was changed."
      }
-     New-ServicePrincipal -AppId $appId -ObjectId $spObjectId -DisplayName 'Maane' -ErrorAction Stop | Out-Host
-     New-ManagementScope -Name 'Maane intake mailbox' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$mailboxId'" -ErrorAction Stop | Out-Host
-     New-ManagementRoleAssignment -Name 'Maane intake Mail.Read' -App $appId -Role 'Application Mail.Read' -CustomResourceScope 'Maane intake mailbox' -ErrorAction Stop | Out-Host
+     if (-not (Get-ServicePrincipal | Where-Object AppId -eq $appId)) {
+       New-ServicePrincipal -AppId $appId -ObjectId $spObjectId -DisplayName 'Maane' -ErrorAction Stop | Out-Host
+     }
+     $scope = Get-ManagementScope | Where-Object Name -eq $scopeName
+     if (-not $scope) {
+       New-ManagementScope -Name $scopeName -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$mailboxId'" -ErrorAction Stop | Out-Host
+     } elseif ($scope.RecipientFilter -notlike "*$mailboxId*") {
+       throw "The scope '$scopeName' exists but does not name $intake ($mailboxId): $($scope.RecipientFilter). Nothing was assigned."
+     }
+     if (-not (Get-ManagementRoleAssignment -Role 'Application Mail.Read' | Where-Object Name -eq $assignmentName)) {
+       New-ManagementRoleAssignment -Name $assignmentName -App $appId -Role 'Application Mail.Read' -CustomResourceScope $scopeName -ErrorAction Stop | Out-Host
+     }
      Test-ServicePrincipalAuthorization -Identity $appId -Resource $intake -ErrorAction Stop | Format-Table RoleName, InScope
      Test-ServicePrincipalAuthorization -Identity $appId -Resource $other -ErrorAction Stop | Format-Table RoleName, InScope
    }
    ```
 
-3. Read the result. The three `New-*` lines each print the object they created. The first table, for the intake mailbox, shows `Application Mail.Read` with `InScope` `True`. The second table, for the other mailbox, shows `InScope` `False` on every row. If the second table shows `True` on any row, stop and do not enter the settings in Maane: another assignment lets the application read that mailbox. To find it, run the read-only block of [Your checks against the real tenant](#your-checks-against-the-real-tenant), item 2, with `Format-List` in place of `Format-Table RoleName, InScope` on its last line: the `AllowedResourceScope` of each row names the scope of that assignment.
-
-**If the block stopped halfway**, an error says which line failed. An error that an object already exists means an earlier run created it. Then run the lines after it, inside the same `& { }` with the value lines and the two lines that read `$mailboxId`. Before you run the role assignment line against a scope that an earlier run created, check that the scope holds the intake mailbox. Put your intake mailbox in the second line; the ID in `RecipientFilter` must be the one the second line prints:
-
-```powershell
-Get-ManagementScope -Identity 'Maane intake mailbox' | Format-List RecipientFilter
-(Get-EXOMailbox -Identity 'maane@example.com').ExternalDirectoryObjectId
-```
+3. Read the result. Each `New-*` line that ran prints the object it created. The first table, for the intake mailbox, shows `Application Mail.Read` with `InScope` `True`. The second table, for the other mailbox, shows `InScope` `False` on every row. If the second table shows `True` on any row, stop and do not enter the settings in Maane: another assignment lets the application read that mailbox. To find it, run the read-only block of [Your checks against the real tenant](#your-checks-against-the-real-tenant), item 2, with `Format-List` in place of `Format-Table RoleName, InScope` on its last line: the `AllowedResourceScope` of each row names the scope of that assignment.
 
 Three facts behind this step:
 
@@ -793,7 +797,7 @@ This upgrade stops Maane for the length of a dump and a restart. A release that 
 
 1. Read the release notes of the new version on the repository's Releases page. They say when `docker-compose.yml` or `.env.example` changed, and any step the host needs by hand, such as a new variable in `app.env` or a changed file under `docker/clamav/`; replace your `docker-compose.yml` with the new tag's file as it is (if you changed labels or the network for another proxy setup, as section 1 describes, make the same changes in the new file), add any new line of `.env.example` to your `.env`, and do those steps before you continue. The first release with browser notifications needs the VAPID key pair in `app.env` before it starts: run [its block](#browser-notification-keys-once) with the new `version` first.
 
-   When the release notes name a changed file under `docker/clamav/`, replace both files with this block, after you replaced `docker-compose.yml`. Set `version` to the new release. It downloads both files of that release first and changes nothing when a download fails. Each file is then replaced whole by a rename, never half written. It refuses when either file in `docker/clamav/` is a symbolic link. It keeps both files at mode 644, which `clamav` (UID 100) needs to read them. Then it recreates `clamav`, because a running container keeps the old files until it is recreated; the scanner is unavailable for the few minutes its signatures take to load:
+   When the release notes name a changed file under `docker/clamav/`, replace both files with this block, after you replaced `docker-compose.yml`. Set `version` to the new release. It downloads both files of that release first and changes nothing when a download fails. Each file is then replaced whole by a rename, never half written. It refuses when either path in `docker/clamav/` is a symbolic link or anything else than a regular file, such as the empty folder Docker creates for a missing file. It keeps both files at mode 644, which `clamav` (UID 100) needs to read them. Then it recreates `clamav`, because a running container keeps the old files until it is recreated; the scanner is unavailable for the few minutes its signatures take to load:
 
    ```bash
    (
@@ -803,7 +807,9 @@ This upgrade stops Maane for the length of a dump and a restart. A release that 
      [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "error: version must look like 1.2.3" >&2; exit 1; }
      base="https://raw.githubusercontent.com/ShlomiPorush/maane/v$version"
      for file in clamd.conf freshclam.conf; do
-       [ ! -L "docker/clamav/$file" ] || { echo "error: docker/clamav/$file is a symbolic link; nothing was changed" >&2; exit 1; }
+       target="docker/clamav/$file"
+       [ ! -L "$target" ] || { echo "error: $target is a symbolic link; nothing was changed" >&2; exit 1; }
+       [ ! -e "$target" ] || [ -f "$target" ] || { echo "error: $target is not a regular file; nothing was changed" >&2; exit 1; }
      done
      tmp="$(mktemp -d "$HOME/maane/.download.XXXXXX")"
      trap 'rm -rf -- "$tmp"' EXIT
@@ -812,7 +818,7 @@ This upgrade stops Maane for the length of a dump and a restart. A release that 
        chmod 644 "$tmp/$file"
      done
      mkdir -p docker/clamav
-     for file in clamd.conf freshclam.conf; do mv -f -- "$tmp/$file" "docker/clamav/$file"; done
+     for file in clamd.conf freshclam.conf; do mv -fT -- "$tmp/$file" "docker/clamav/$file"; done
      stat -c '%n: mode %a' docker/clamav/clamd.conf docker/clamav/freshclam.conf
      docker compose up -d --force-recreate clamav
    )
@@ -878,7 +884,7 @@ It prints `docker/clamav/clamd.conf: mode 644` and the same for `freshclam.conf`
 cd "$HOME/maane" && docker compose ps clamav && docker compose logs --tail 20 clamav
 ```
 
-The log no longer shows `Permission denied`. While the signatures load, the status shows `health: starting`; run the check again every minute or so until it shows `healthy`. The first load takes a few minutes, longer when freshclam must download the signatures first. Once `clamav` is healthy, press Test connection on Settings > Files and scanning to run the scanner's self-test at once; otherwise the worker runs it within the hour, and System status shows the result.
+The log no longer shows `Permission denied`. While the signatures load, the status shows `health: starting`; run the check again every minute or so until it shows `healthy`. The first load takes a few minutes, longer when freshclam must download the signatures first. Once `clamav` is healthy, press Test connection on Settings > Files and scanning to run the scanner's self-test at once; otherwise the worker runs it within five minutes, and System status shows the result.
 
 ## 8. Roll out a release without downtime
 

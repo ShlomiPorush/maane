@@ -78,8 +78,6 @@ describe("a connection test from Settings", () => {
       problem: "access_denied",
       code: "ErrorAccessDenied",
       status: 403,
-      mailbox: "intake@example.com",
-      checkedAt: "2026-11-12T10:00:00.000Z",
     }
     await worker.complete(CONNECTION_CHECK, id, output)
     expect((await admin.call("GET", `/api/v1/settings/checks/graph/${id}`)).json).toEqual({
@@ -94,19 +92,16 @@ describe("a connection test from Settings", () => {
     const smtp = (await admin.call("POST", "/api/v1/settings/checks/failover")).json.id as string
     await worker.fetch(CONNECTION_CHECK)
     const smtpOutput = {
-      provider: "failover",
       ok: false,
       problem: "auth",
       code: "EAUTH",
-      response: "535 5.7.8 Authentication failed",
-      checkedAt: "2026-11-13T10:00:00.000Z",
+      status: null,
     }
     await worker.complete(CONNECTION_CHECK, smtp, smtpOutput)
     expect((await admin.call("GET", `/api/v1/settings/checks/failover/${smtp}`)).json).toEqual({
       state: "done",
       result: smtpOutput,
     })
-    expect((await admin.call("GET", `/api/v1/settings/checks/smtp2go/${smtp}`)).json.state).toBe("failed")
 
     expect((await admin.call("POST", "/api/v1/settings/checks/scanner")).status).toBe(404)
     expect((await admin.call("GET", `/api/v1/settings/checks/other/${id}`)).status).toBe(404)
@@ -192,5 +187,20 @@ describe("the system status", () => {
     const after = (await admin.call("GET", "/api/v1/settings/status")).json
     expect(after.scanner.current).toBe(true)
     expect(after.intake).toEqual({ waiting: 1, hasDefaultAddress: true })
+  })
+
+  it("reads a check as changed once its settings are saved after it started, until a newer check runs", async () => {
+    const admin = await firstAdmin()
+    const started = new Date(Date.now() - 60_000)
+    await database.db
+      .insert(connectionCheck)
+      .values({ name: "graph", ok: true, problem: null, code: null, status: 200, startedAt: started })
+    const stateOf = async () => (await admin.call("GET", "/api/v1/settings/status")).json.checks.graph.state
+    expect((await admin.call("PUT", "/api/v1/settings", { "smtp2go.host": "smtp.example.com" })).status).toBe(200)
+    expect(await stateOf()).toBe("ok")
+    expect((await admin.call("PUT", "/api/v1/settings", { "graph.mailbox": "other@example.com" })).status).toBe(200)
+    expect(await stateOf()).toBe("changed")
+    await database.db.update(connectionCheck).set({ startedAt: new Date(Date.now() + 1_000) })
+    expect(await stateOf()).toBe("ok")
   })
 })

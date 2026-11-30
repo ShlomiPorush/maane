@@ -9,7 +9,6 @@ import {
   type ConnectionCheck,
   checksFor,
   GRAPH_PROBLEMS,
-  PROVIDERS,
   SCANNER_CHECKS,
   type ScannerStatusView,
   type ScannerTestView,
@@ -74,26 +73,13 @@ const selfTestOutput = z.object({
   checkedAt: z.string(),
 })
 
-const graphTestOutput = z.object({
-  ok: z.boolean(),
-  problem: z.enum(GRAPH_PROBLEMS).nullable(),
-  code: z.string().nullable(),
-  status: z.number().int().nullable(),
-  mailbox: z.string(),
-  checkedAt: z.string(),
-})
-
-const smtpTestOutput = z.object({
-  provider: z.enum(PROVIDERS),
-  ok: z.boolean(),
-  problem: z.enum(SMTP_PROBLEMS).nullable(),
-  code: z.string().nullable(),
-  response: z.string().nullable(),
-  checkedAt: z.string(),
-})
-
 const checkOutput = (check: ConnectionCheck) =>
-  check === "graph" ? graphTestOutput : smtpTestOutput.refine((output) => output.provider === check)
+  z.object({
+    ok: z.boolean(),
+    problem: z.enum(check === "graph" ? GRAPH_PROBLEMS : SMTP_PROBLEMS).nullable(),
+    code: z.string().nullable(),
+    status: z.number().int().nullable(),
+  })
 
 const isCheck = (name: string): name is ConnectionCheck => (CONNECTION_CHECKS as readonly string[]).includes(name)
 

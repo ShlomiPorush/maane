@@ -11,7 +11,7 @@ import { CHECK_CODE_MAX, type SmtpTestResult } from "@maane/shared"
 import { eq } from "drizzle-orm"
 import { PgBoss } from "pg-boss"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
-import { runConnectionCheck, saveCheck } from "./checks.ts"
+import { outcomeOf, runConnectionCheck, saveCheck } from "./checks.ts"
 import { clamdScanner } from "./files/scanner.ts"
 import { FileService } from "./files/service.ts"
 import { FileStore } from "./files/store.ts"
@@ -62,15 +62,14 @@ describe("a stored connection check", () => {
       ok,
       problem: ok ? null : "auth",
       code,
-      response: ok ? null : "535 5.7.8 Authentication failed",
       checkedAt: "2026-11-29T11:00:00.000Z",
     })
-    await saveCheck(database.db, "failover", result(true, null), later)
-    await saveCheck(database.db, "failover", result(false, "EAUTH"), earlier)
+    await saveCheck(database.db, "failover", outcomeOf(result(true, null)), later)
+    await saveCheck(database.db, "failover", outcomeOf(result(false, "EAUTH")), earlier)
     expect(await rowOf("failover")).toMatchObject({ ok: true, problem: null, code: null, startedAt: later })
 
     const newest = new Date("2026-11-29T11:00:00.000Z")
-    await saveCheck(database.db, "failover", result(false, "E".repeat(500)), newest)
+    await saveCheck(database.db, "failover", outcomeOf(result(false, "E".repeat(500))), newest)
     const row = await rowOf("failover")
     expect(row).toMatchObject({ ok: false, problem: "auth", status: null, startedAt: newest })
     expect(row?.code).toHaveLength(CHECK_CODE_MAX)
@@ -78,7 +77,7 @@ describe("a stored connection check", () => {
 
   it("stores what a check found, without the server's answer or the mailbox, and sends no mail", async () => {
     const checks = { db: database.db, settings, graph: new GraphGateway(), timeouts: QUICK }
-    expect(await runConnectionCheck(checks, "smtp2go")).toMatchObject({ provider: "smtp2go", ok: true })
+    expect(await runConnectionCheck(checks, "smtp2go")).toEqual({ ok: true, problem: null, code: null, status: null })
     expect(await rowOf("smtp2go")).toMatchObject({ ok: true, problem: null, code: null, status: null })
     expect(await runConnectionCheck(checks, "graph")).toMatchObject({ ok: false, problem: "not_configured" })
     const graph = await rowOf("graph")
@@ -115,7 +114,12 @@ describe("the connection-check job", () => {
       await expect
         .poll(async () => (await queue.job(CONNECTION_CHECK, id))?.state, { timeout: 20_000 })
         .toBe("completed")
-      expect((await queue.job(CONNECTION_CHECK, id))?.output).toMatchObject({ provider: "smtp2go", ok: true })
+      expect((await queue.job(CONNECTION_CHECK, id))?.output).toEqual({
+        ok: true,
+        problem: null,
+        code: null,
+        status: null,
+      })
     } finally {
       await queue.stop()
       await boss.stop({ graceful: false })

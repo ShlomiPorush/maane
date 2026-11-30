@@ -947,6 +947,7 @@
       "loadFailed": "Could not load the system status",
       "checked": "Checked",
       "staleNote": "The last check is more than two hours old. Check that the worker is running.",
+      "changedNote": "The settings changed after this check. A new check runs after each save, and its result appears here.",
       "notCheckedNote": "The worker runs this check when it starts and every hour. If no result appears, check that the worker is running.",
       "stillQueued": "The test is waiting for the worker. Its result will appear in the status once it runs.",
       "scannerOther": "This result is for {address}, not the saved address. A new test follows.",
@@ -954,6 +955,7 @@
         "ok": "Working",
         "failed": "Failed",
         "not_configured": "Not set up",
+        "changed": "Settings changed",
         "stale": "Not checked lately",
         "not_checked": "Not checked yet"
       },

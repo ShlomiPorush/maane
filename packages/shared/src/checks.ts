@@ -1,6 +1,4 @@
 import type { ScannerCheck } from "./files.ts"
-import type { GraphTestResult } from "./intake.ts"
-import type { SmtpTestResult } from "./replies.ts"
 import type { SettingKey } from "./settings.ts"
 
 export const CONNECTION_CHECKS = ["graph", "smtp2go", "failover"] as const
@@ -21,14 +19,23 @@ export function checksFor(keys: readonly string[]): ConnectionCheck[] {
 export const CHECK_CODE_MAX = 200
 export const CHECK_STALE_MS = 2 * 60 * 60_000
 
-export const CHECK_STATES = ["ok", "failed", "not_configured", "stale", "not_checked"] as const
+export const CHECK_STATES = ["ok", "failed", "not_configured", "changed", "stale", "not_checked"] as const
 export type CheckState = (typeof CHECK_STATES)[number]
+
+export interface CheckOutcome {
+  ok: boolean
+  problem: string | null
+  code: string | null
+  status: number | null
+}
 
 export function checkState(
   result: { ok: boolean; problem: string | null; checkedAt: Date } | null,
   now: Date,
+  settingsChangedAt: Date | null = null,
 ): CheckState {
   if (!result) return "not_checked"
+  if (settingsChangedAt && settingsChangedAt > result.checkedAt) return "changed"
   if (now.getTime() - result.checkedAt.getTime() > CHECK_STALE_MS) return "stale"
   if (result.ok) return "ok"
   return result.problem === "not_configured" ? "not_configured" : "failed"
@@ -59,5 +66,5 @@ export interface SystemStatusView {
 
 export interface CheckTestView {
   state: "queued" | "running" | "done" | "failed"
-  result: GraphTestResult | SmtpTestResult | null
+  result: CheckOutcome | null
 }

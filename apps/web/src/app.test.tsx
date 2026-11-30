@@ -741,8 +741,6 @@ describe("settings", () => {
           problem: "access_denied",
           code: "ErrorAccessDenied",
           status: 403,
-          mailbox: "intake@example.com",
-          checkedAt,
         },
       }),
     })

@@ -30,4 +30,12 @@ describe("a check's state", () => {
     expect(checkState({ ok: true, problem: null, checkedAt: at(CHECK_STALE_MS + 1) }, now)).toBe("stale")
     expect(checkState({ ok: false, problem: "auth", checkedAt: at(CHECK_STALE_MS + 1) }, now)).toBe("stale")
   })
+
+  it("reads a result as changed when its settings were saved after the check started", () => {
+    const result = { ok: true, problem: null, checkedAt: at(60_000) }
+    expect(checkState(result, now, at(30_000))).toBe("changed")
+    expect(checkState(result, now, at(90_000))).toBe("ok")
+    expect(checkState({ ...result, checkedAt: at(CHECK_STALE_MS + 1) }, now, at(30_000))).toBe("changed")
+    expect(checkState(null, now, at(30_000))).toBe("not_checked")
+  })
 })

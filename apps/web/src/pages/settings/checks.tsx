@@ -27,6 +27,7 @@ const STATE_TONES: Record<CheckState, Tone> = {
   ok: "ok",
   failed: "fail",
   not_configured: "neutral",
+  changed: "info",
   stale: "warn",
   not_checked: "neutral",
 }
@@ -52,6 +53,7 @@ function StateLine({ state, checkedAt }: { state: CheckState; checkedAt: string 
 
 function StateNote({ state }: { state: CheckState }) {
   const { t } = useI18n()
+  if (state === "changed") return <span className="ui-scanner-note">{t("settings.status.changedNote")}</span>
   if (state === "stale") return <span className="ui-scanner-note">{t("settings.status.staleNote")}</span>
   if (state === "not_checked") return <span className="ui-scanner-note">{t("settings.status.notCheckedNote")}</span>
   return null
