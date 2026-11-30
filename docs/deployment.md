@@ -610,33 +610,32 @@ Rehearse on the production server before setup day: the first deployment is a re
    )
    ```
 
-   Remove the transport rule. Then point the application's scope at the real intake mailbox: the role assignment stays, and Microsoft documents that a changed scope applies to every assignment that uses it, so it covers the real mailbox instead of the rehearsal's. In Exchange Online PowerShell (sign in as in step 2 of [Connect Microsoft Graph](#connect-microsoft-graph)), set the three values at the top, then run the block. It stops before it changes anything while a value is still the example, and when any assignment other than Maane's uses the scope:
+   Remove the transport rule. Then remove the application's access to the rehearsal mailbox: the role assignment and the scope that step 2 of [Connect Microsoft Graph](#connect-microsoft-graph) made for it. The block only removes, so it can take access away but never give any. It keeps the scope when any other assignment still uses it, and says so. In Exchange Online PowerShell (sign in as in step 2 of Connect Microsoft Graph), set the two values at the top, then run the block. It stops before it changes anything while a value is still the example, and can run again:
 
    ```powershell
    & {
      $ErrorActionPreference = 'Stop'
      $appId     = '00000000-0000-0000-0000-000000000000'   # Application (client) ID
-     $intake    = 'maane@example.com'                       # the real intake mailbox
      $rehearsal = 'maane-rehearsal@example.com'             # the rehearsal mailbox
-     if ($appId -eq '00000000-0000-0000-0000-000000000000' -or $intake -like '*@example.com' -or $rehearsal -like '*@example.com') {
-       throw 'Set $appId, $intake, and $rehearsal to your values first. Nothing was changed.'
+     $scopeName      = 'Maane intake mailbox'
+     $assignmentName = 'Maane intake Mail.Read'
+     if ($appId -eq '00000000-0000-0000-0000-000000000000' -or $rehearsal -like '*@example.com') {
+       throw 'Set $appId and $rehearsal to your values first. Nothing was changed.'
      }
-     $mailboxId = (Get-EXOMailbox -Identity $intake -ErrorAction Stop).ExternalDirectoryObjectId
-     if ($mailboxId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') {
-       throw "Found no directory ID for $intake. Nothing was changed."
+     if (Get-ManagementRoleAssignment -Role 'Application Mail.Read' | Where-Object Name -eq $assignmentName) {
+       Remove-ManagementRoleAssignment -Identity $assignmentName -Confirm:$false -ErrorAction Stop
      }
-     $users = @(Get-ManagementRoleAssignment | Where-Object CustomResourceScope -eq 'Maane intake mailbox')
-     if ($users.Count -ne 1 -or $users[0].Name -ne 'Maane intake Mail.Read') {
-       throw "The scope 'Maane intake mailbox' is used by: $($users.Name -join ', '). Change it only when Maane's assignment is its one user. Nothing was changed."
+     $users = @(Get-ManagementRoleAssignment | Where-Object { $_.CustomResourceScope -eq $scopeName -or $_.CustomRecipientWriteScope -eq $scopeName })
+     if ($users.Count -gt 0) {
+       Write-Host "Kept the scope '$scopeName': it is still used by $($users.Name -join ', ')."
+     } elseif (Get-ManagementScope | Where-Object Name -eq $scopeName) {
+       Remove-ManagementScope -Identity $scopeName -Confirm:$false -ErrorAction Stop
      }
-     Set-ManagementScope -Identity 'Maane intake mailbox' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$mailboxId'" -ErrorAction Stop
-     Get-ManagementScope -Identity 'Maane intake mailbox' -ErrorAction Stop | Format-List RecipientFilter | Out-Host
-     Test-ServicePrincipalAuthorization -Identity $appId -Resource $intake -ErrorAction Stop | Format-Table RoleName, InScope
      Test-ServicePrincipalAuthorization -Identity $appId -Resource $rehearsal -ErrorAction Stop | Format-Table RoleName, InScope
    }
    ```
 
-   The first table shows `Application Mail.Read` with `InScope` `True`, and the second, for the rehearsal mailbox, `InScope` `False` on every row. Graph follows the change after up to 2 hours (step 2 of [Connect Microsoft Graph](#connect-microsoft-graph)). The real deployment then needs only step 3 of Connect Microsoft Graph, on setup day.
+   The table, for the rehearsal mailbox, shows `InScope` `False` on every row. On setup day, do step 2 of Connect Microsoft Graph again with the real intake mailbox: it makes a new scope and assignment for it. Then do step 3. Graph follows a new assignment after up to 2 hours, so run step 2 a few hours before setup day.
 
    Do not answer the rehearsal's mail: its links no longer work, and its ticket numbers will belong to other tickets. Then do sections 2 to 4 again for the version the rehearsal ended on, without step 1, and go on with setup day. At SMTP2GO, change the rehearsal's webhook to the new address and token instead of adding a second one.
 6. **Remove it** after setup day, when you no longer need it. The folder holds customer data. This block deletes it for good, and refuses when a Zendesk archive is inside. A link such as `./zendesk-archive` is removed as a link; the folder it points to stays:
@@ -993,7 +992,7 @@ Each of `server` and `worker` should show exactly one container, `Up` and `(heal
 
 ## What was verified
 
-ClamAV's file modes (2026-11-30): with the real `clamav/clamav:1.5.4` image, run as in `docker-compose.yml` (UID 100, `/init-unprivileged`, read-only root) without a network, the two configuration files at mode 600 gave `sed: /etc/clamav/freshclam.conf: Permission denied` at once; at mode 644 freshclam read its configuration and went on to the download. The download block of section 2, the replace block of section 7, and the fix block of section 7 (and its copy in `CHANGELOG.md`) ran as written, as UID 1000 under `umask 077`, in a throwaway container with a stand-in `curl` and `docker`: section 2 leaves both files mode 644 and the other files mode 600, a second run refuses and keeps the files, and a failed download leaves no file. The fix sets both files to 644 and starts `clamav`, runs again without harm, and changes nothing when a file is missing or is a symbolic link. The replace block puts the new release's files in place at mode 644 and recreates `clamav`, and changes nothing when a download fails or a file is a symbolic link. The PowerShell blocks of [Connect Microsoft Graph](#connect-microsoft-graph) and the rehearsal have not run against a tenant: their cmdlets and the filter property `ExternalDirectoryObjectId` were checked only against Microsoft's documentation of RBAC for Applications, `New-ManagementScope`, `Set-ManagementScope`, the filterable recipient properties, and the property sets of `Get-EXOMailbox`.
+ClamAV's file modes (2026-11-30): with the real `clamav/clamav:1.5.4` image, run as in `docker-compose.yml` (UID 100, `/init-unprivileged`, read-only root) without a network, the two configuration files at mode 600 gave `sed: /etc/clamav/freshclam.conf: Permission denied` at once; at mode 644 freshclam read its configuration and went on to the download. The download block of section 2, the replace block of section 7, and the fix block of section 7 (and its copy in `CHANGELOG.md`) ran as written, as UID 1000 under `umask 077`, in a throwaway container with a stand-in `curl` and `docker`: section 2 leaves both files mode 644 and the other files mode 600, a second run refuses and keeps the files, and a failed download leaves no file. The fix sets both files to 644 and starts `clamav`, runs again without harm, and changes nothing when a file is missing or is a symbolic link. The replace block puts the new release's files in place at mode 644 and recreates `clamav`, and changes nothing when a download fails or a file is a symbolic link. The PowerShell blocks of [Connect Microsoft Graph](#connect-microsoft-graph) and the rehearsal have not run against a tenant: their cmdlets and the filter property `ExternalDirectoryObjectId` were checked only against Microsoft's documentation of RBAC for Applications, `New-ManagementScope`, the filterable recipient properties, and the property sets of `Get-EXOMailbox`; the rehearsal's end only removes its assignment and its scope (`Remove-ManagementRoleAssignment`, `Remove-ManagementScope`).
 
 The host's file as it is (2026-11-28): the tracked `docker-compose.yml`, unchanged but for an override file that gave the `traefik` network a name of its own and PostgreSQL a tmpfs, ran in a throwaway Compose project with `server`, `worker` and `postgres` (no `clamav` or Traefik). `docker compose config` showed no `healthcheck:` on `server` or `worker`, `stop_grace_period` of a minute and a tmpfs on `/tmp` on both, and their own checks on `postgres` and `clamav`. With the image of the release before this change, the server turned healthy and the worker never did. With an image built from this change, both turned healthy, the worker 22 s after it was created; the check took under half a second in each, and in the worker with an old heartbeat it failed at once on the refused connection. `/tmp/drain` turned the server unhealthy after 23 s while the worker stayed healthy, and the server was healthy again once the file was gone; a server restarted while draining started without the file and answered ready. docker rollout v0.14 then rolled out `server` and `worker`, each turning healthy and the old container removed. The image check of the stack stage refused an image without the pre-stop hook label and one without a health check. Not run here: Traefik, ClamAV, and a rollout between two different releases (the rollout of 2026-11-27 below covers that).
 
