@@ -93,7 +93,7 @@ export function ScannerSummary({ view }: { view: ScannerSummaryView }) {
         <span className="ui-scanner-note">{t("settings.status.scannerOther", { address: view.address })}</span>
       ) : null}
       {engine ? <span className="ui-scanner-note">{t("settings.scanner.version", engine)}</span> : null}
-      <StateNote state={view.state} />
+      {view.address && !view.current ? null : <StateNote state={view.state} />}
     </>
   )
 }
