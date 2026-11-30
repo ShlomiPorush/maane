@@ -98,8 +98,6 @@ export interface GraphTestResult {
   problem: GraphProblem | null
   code: string | null
   status: number | null
-  mailbox: string
-  checkedAt: string
 }
 
 export const TEXT_FIELDS = ["text", "html", "headers"] as const

@@ -356,7 +356,7 @@ This step gives the application the Exchange role `Application Mail.Read` for th
    Connect-ExchangeOnline
    ```
 
-2. Set the four values at the top of the block, then paste the whole block. It stops before it changes anything while a value is still the example, and when it cannot find the intake mailbox's directory ID. Then it creates, in this order, each of three objects that does not exist yet: the service principal (Exchange's pointer to the Entra application), a management scope that holds only the intake mailbox, and the role assignment that joins them. When a scope of that name already exists but names another mailbox, it stops before the role assignment. Last, it tests the result on the intake mailbox and on one other mailbox. If it stopped halfway, fix what its error names and run the whole block again: it skips what an earlier run created.
+2. Set the four values at the top of the block, then paste the whole block. It stops before it changes anything while a value is still the example, and when it cannot find the intake mailbox's directory ID. Then it creates, in this order, each of three objects that does not exist yet: the service principal (Exchange's pointer to the Entra application), a management scope that holds only the intake mailbox, and the role assignment that joins them. When a scope of that name already exists with any filter other than exactly the intake mailbox's directory ID, it stops before the role assignment. Last, it tests the result on the intake mailbox and on one other mailbox. If it stopped halfway, fix what its error names and run the whole block again: it skips what an earlier run created.
 
    ```powershell
    & {
@@ -381,8 +381,8 @@ This step gives the application the Exchange role `Application Mail.Read` for th
      $scope = Get-ManagementScope | Where-Object Name -eq $scopeName
      if (-not $scope) {
        New-ManagementScope -Name $scopeName -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$mailboxId'" -ErrorAction Stop | Out-Host
-     } elseif ($scope.RecipientFilter -notlike "*$mailboxId*") {
-       throw "The scope '$scopeName' exists but does not name $intake ($mailboxId): $($scope.RecipientFilter). Nothing was assigned."
+     } elseif (($scope.RecipientFilter -replace '[()\s]', '') -ne "ExternalDirectoryObjectId-eq'$mailboxId'") {
+       throw "The scope '$scopeName' exists but holds more or other than $intake ($mailboxId): $($scope.RecipientFilter). Nothing was assigned."
      }
      if (-not (Get-ManagementRoleAssignment -Role 'Application Mail.Read' | Where-Object Name -eq $assignmentName)) {
        New-ManagementRoleAssignment -Name $assignmentName -App $appId -Role 'Application Mail.Read' -CustomResourceScope $scopeName -ErrorAction Stop | Out-Host
@@ -610,7 +610,7 @@ Rehearse on the production server before setup day: the first deployment is a re
    )
    ```
 
-   Remove the transport rule. Then point the application's scope at the real intake mailbox: the role assignment stays, and Microsoft documents that a changed scope applies to every assignment that uses it, so it covers the real mailbox instead of the rehearsal's. In Exchange Online PowerShell (sign in as in step 2 of [Connect Microsoft Graph](#connect-microsoft-graph)), set the three values at the top, then run the block. It stops before it changes anything while a value is still the example:
+   Remove the transport rule. Then point the application's scope at the real intake mailbox: the role assignment stays, and Microsoft documents that a changed scope applies to every assignment that uses it, so it covers the real mailbox instead of the rehearsal's. In Exchange Online PowerShell (sign in as in step 2 of [Connect Microsoft Graph](#connect-microsoft-graph)), set the three values at the top, then run the block. It stops before it changes anything while a value is still the example, and when any assignment other than Maane's uses the scope:
 
    ```powershell
    & {
@@ -624,6 +624,10 @@ Rehearse on the production server before setup day: the first deployment is a re
      $mailboxId = (Get-EXOMailbox -Identity $intake -ErrorAction Stop).ExternalDirectoryObjectId
      if ($mailboxId -notmatch '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$') {
        throw "Found no directory ID for $intake. Nothing was changed."
+     }
+     $users = @(Get-ManagementRoleAssignment | Where-Object CustomResourceScope -eq 'Maane intake mailbox')
+     if ($users.Count -ne 1 -or $users[0].Name -ne 'Maane intake Mail.Read') {
+       throw "The scope 'Maane intake mailbox' is used by: $($users.Name -join ', '). Change it only when Maane's assignment is its one user. Nothing was changed."
      }
      Set-ManagementScope -Identity 'Maane intake mailbox' -RecipientRestrictionFilter "ExternalDirectoryObjectId -eq '$mailboxId'" -ErrorAction Stop
      Get-ManagementScope -Identity 'Maane intake mailbox' -ErrorAction Stop | Format-List RecipientFilter | Out-Host

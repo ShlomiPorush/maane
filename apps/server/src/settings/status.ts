@@ -45,12 +45,13 @@ async function scannerView(db: Db, settings: Settings, now: Date): Promise<Scann
   const [row] = await db.select().from(scannerCheck).where(eq(scannerCheck.id, 1))
   if (!row)
     return { state: "not_checked", failedCheck: null, version: null, address: null, current: false, checkedAt: null }
+  const current = row.address === (await settings.get("scanner.address"))
   return {
-    state: checkState({ ok: row.ok, problem: null, checkedAt: row.checkedAt }, now),
+    state: current ? checkState({ ok: row.ok, problem: null, checkedAt: row.checkedAt }, now) : "changed",
     failedCheck: SCANNER_CHECKS.find((check) => check === row.failedCheck) ?? null,
     version: row.version,
     address: row.address,
-    current: row.address === (await settings.get("scanner.address")),
+    current,
     checkedAt: row.checkedAt.toISOString(),
   }
 }

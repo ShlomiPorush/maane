@@ -134,7 +134,7 @@ export class GraphGateway {
     return `/users/${encodeURIComponent(mailbox)}`
   }
 
-  async test(config: GraphConfig, now: () => Date = () => new Date()): Promise<GraphTestResult> {
+  async test(config: GraphConfig): Promise<GraphTestResult> {
     try {
       await this.#clientFor(config)
         .api(`${this.#mailboxPath(config.mailbox)}/mailFolders/inbox`)
@@ -142,16 +142,9 @@ export class GraphGateway {
         .select("id,displayName")
         .option("signal", AbortSignal.timeout(REQUEST_TIMEOUT_MS))
         .get()
-      return {
-        ok: true,
-        problem: null,
-        code: null,
-        status: 200,
-        mailbox: config.mailbox,
-        checkedAt: now().toISOString(),
-      }
+      return { ok: true, problem: null, code: null, status: 200 }
     } catch (error) {
-      return { ok: false, ...describeGraphError(error), mailbox: config.mailbox, checkedAt: now().toISOString() }
+      return { ok: false, ...describeGraphError(error) }
     }
   }
 

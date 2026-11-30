@@ -752,7 +752,6 @@ describe("the Graph connection test", () => {
     expect(await graphTest(h.settings, h.gateway)).toMatchObject({
       ok: true,
       problem: null,
-      mailbox: h.graph.mailbox,
     })
     const graphRequests = h.graph.requests.slice(before).filter((line) => line.includes("/v1.0/"))
     expect(graphRequests).toHaveLength(1)

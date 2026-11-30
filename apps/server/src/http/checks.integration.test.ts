@@ -170,7 +170,7 @@ describe("the system status", () => {
       failover: { state: "stale", problem: "not_configured", code: null, status: null, checkedAt: old.toISOString() },
     })
     expect(status.scanner).toEqual({
-      state: "ok",
+      state: "changed",
       failedCheck: null,
       version: "ClamAV 1.5.4/28181/stand-in",
       address: "old-scanner:3310",
@@ -185,7 +185,7 @@ describe("the system status", () => {
       .values({ organizationId: org?.id ?? "", kind: "exact", value: "help@example.com", isDefault: true })
     expect((await admin.call("PUT", "/api/v1/settings", { "scanner.address": "old-scanner:3310" })).status).toBe(200)
     const after = (await admin.call("GET", "/api/v1/settings/status")).json
-    expect(after.scanner.current).toBe(true)
+    expect(after.scanner).toMatchObject({ current: true, state: "ok" })
     expect(after.intake).toEqual({ waiting: 1, hasDefaultAddress: true })
   })
 

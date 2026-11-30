@@ -22,15 +22,7 @@ export interface ConnectionChecks {
 
 export async function graphTest(settings: Settings, graph: GraphGateway): Promise<GraphTestResult> {
   const config = await graphConfig(settings)
-  if (!config)
-    return {
-      ok: false,
-      problem: "not_configured",
-      code: null,
-      status: null,
-      mailbox: (await settings.get("graph.mailbox")).toLowerCase(),
-      checkedAt: new Date().toISOString(),
-    }
+  if (!config) return { ok: false, problem: "not_configured", code: null, status: null }
   return graph.test(config)
 }
 
