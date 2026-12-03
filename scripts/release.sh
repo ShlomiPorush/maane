@@ -38,9 +38,8 @@ Usage: scripts/release.sh --target ghcr --bump <patch|minor|major> [--skip-verif
 Steps: preflight (clean main in sync with origin, release notes present, version unused), full
 scripts/verify.sh, version and changelog update, release commit and tag pushed together, the image
 built from the tag and pushed, then :latest, then the GitHub Release from the CHANGELOG section.
-The image carries maane.compose-sha256 (the tag's docker-compose.yml) and maane.rollout-from: the
-oldest release that already had the image's newest breaking line in docker/rollout.txt, or this
-version when a breaking line is new (docs/deployment.md, section 8). Preflight refuses a line an
+The image carries maane.rollout-from: the oldest release that already had the image's newest
+breaking line in docker/rollout.txt, or this version when a breaking line is new (docs/deployment.md, section 8). Preflight refuses a line an
 earlier release has that is gone, and a released migration that changed.
 When the newest tag has no GitHub Release yet, an earlier run stopped halfway: this run finishes that
 version instead of starting a new one, reusing what is already published and refusing anything that
@@ -193,10 +192,6 @@ check_declarations() {
     die "the migration journal changed entries that $previous released"
 }
 
-compose_sha256() {
-  git_ show "$1:docker-compose.yml" | sha256sum | cut -d ' ' -f 1
-}
-
 preflight() {
   info "Preflight"
   require_docker
@@ -280,10 +275,9 @@ cleanup() {
 }
 
 publish_image() {
-  local revision src ref state compose rollout
+  local revision src ref state rollout
   revision="$(git_ rev-parse "$TAG^{commit}")"
   ref="$(image_ref "$VERSION")"
-  compose="$(compose_sha256 "$TAG")"
   rollout="$(rollout_from "$TAG" "$VERSION")"
   src="$(mktemp -d)"
   SRC_DIR="$src"
@@ -299,7 +293,6 @@ publish_image() {
         --label "org.opencontainers.image.revision=$revision" \
         --label "org.opencontainers.image.source=$SOURCE_URL" \
         --label "org.opencontainers.image.version=$VERSION" \
-        --label "maane.compose-sha256=$compose" \
         --label "maane.rollout-from=$rollout" \
         -t "$ref" "$src" || die "building or pushing $ref failed. Run the release again to finish $TAG."
       ;;
@@ -362,9 +355,8 @@ main() {
   [ $DRY_RUN -eq 1 ] || take_lock
   preflight
   if [ $DRY_RUN -eq 1 ]; then
-    local source=HEAD compose rollout
+    local source=HEAD rollout
     [ $RESUME -eq 0 ] || source="$TAG"
-    compose="$(compose_sha256 "$source")"
     rollout="$(rollout_from "$source" "$VERSION")"
     if [ $RESUME -eq 1 ]; then
       info "Dry run. Would finish $TAG: the image if missing, :latest and the GitHub Release."
@@ -374,7 +366,7 @@ main() {
       info "Would commit package.json and CHANGELOG.md, push them with $TAG, then publish:"
     fi
     echo "    $(image_ref "$VERSION") and :latest"
-    echo "    labelled maane.compose-sha256=$compose maane.rollout-from=$rollout"
+    echo "    labelled maane.rollout-from=$rollout"
     return 0
   fi
 

@@ -8,7 +8,7 @@ Every command block below runs in Bash on the Docker host and is safe to run aga
 
 ## What you deploy
 
-- **Image.** `ghcr.io/shlomiporush/maane:<version>`, published by the Release workflow. Each release has an immutable version tag (for example `0.1.0`) and moves `latest`, and carries the two labels of a zero-downtime rollout ([section 8](#8-roll-out-a-release-without-downtime)). Run a version tag, never `latest`: `docker-compose.yml` refuses to start without `VERSION`.
+- **Image.** `ghcr.io/shlomiporush/maane:<version>`, published by the Release workflow. Each release has an immutable version tag (for example `0.1.0`) and moves `latest`, and carries the label of a zero-downtime rollout ([section 8](#8-roll-out-a-release-without-downtime)). Run a version tag, never `latest`: `docker-compose.yml` refuses to start without `VERSION`.
 - **Package visibility.** GitHub creates a new package as private, also for a public repository, and a server that is not logged in cannot pull a private one. Once, after the first release and before the first deployment, open the package on GitHub (the repository's Packages, `maane`, Package settings) and change its visibility to public. To keep it private instead, log the server in with a token that can only read packages, taken from your secret store and piped to `docker login ghcr.io --username <your GitHub user> --password-stdin`; never type it on the command line.
 - **Services.** `docker-compose.yml` runs `server` (the web UI and the API, behind Traefik), `worker` (background jobs), `postgres` (PostgreSQL 18, data in `./postgres-data`), and `clamav` (ClamAV 1.5.4, the virus scanner, signatures in `./clamav`). `server` and `worker` run as `node` and share the attachments in `./data`; `clamav` runs as `clamav` (UID 100) through the image's unprivileged entrypoint, with Maane's configuration from `./docker/clamav/`. `server`, `worker`, and `clamav` run with no capabilities, no new privileges, and a read-only root file system. Only `server` is on the `traefik` network. `postgres` is on a network with no route outside the stack. `clamav`, `server`, and `worker` share the `scanner` network, which can reach the internet: freshclam downloads signatures, and the worker will reach Microsoft Graph. No port is published.
 - **Memory.** ClamAV holds its signature database in memory, about 1.5 to 3 GB, twice that for a moment while it loads new signatures. Make room for it on the host, or point Maane at a clamd you already run ([An outside clamd](#an-outside-clamd)).
@@ -643,12 +643,7 @@ The first release is a fresh install (sections 2 to 4). Every later release whos
 
 ### What the image says
 
-Each release's image carries two labels that tell whether it may roll out over the release you run:
-
-| Label | Value |
-|---|---|
-| `maane.compose-sha256` | The sha256 of `docker-compose.yml` at the release's tag. It differs from the running image's when the release changed that file: deploy that release with section 7, which takes the tag's file. |
-| `maane.rollout-from` | The oldest running release this image may run beside. |
+Each release's image carries the label `maane.rollout-from`, which tells whether it may roll out over the release you run: it is the oldest running release this image may run beside.
 
 `docker/rollout.txt` declares every change a release brings that matters for a rollout, one line each, `expand` or `breaking`:
 
@@ -658,10 +653,10 @@ Each release's image carries two labels that tell whether it may roll out over t
 
 `maane.rollout-from` is the oldest release that already had the release's newest `breaking` line, or the release itself when that line is new. So it stays on the same release until a breaking change raises it, and a release that adds only `expand` changes may skip releases back to it. A unit test fails on a migration without its line, on an `expand` migration whose statements are not of the allowed kinds, and on a pg-boss schema without its line; the release refuses a line that an earlier release had and that is gone, and a released migration that changed.
 
-Read the labels of a pulled image with:
+Read the label of a pulled image with:
 
 ```bash
-docker image inspect --format '{{index .Config.Labels "maane.rollout-from"}} {{index .Config.Labels "maane.compose-sha256"}}' ghcr.io/shlomiporush/maane:0.2.0
+docker image inspect --format '{{index .Config.Labels "maane.rollout-from"}}' ghcr.io/shlomiporush/maane:0.2.0
 ```
 
 ### What your files need
