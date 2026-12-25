@@ -2,7 +2,7 @@
 # Maane: the server (with the built web UI) and the worker in one image. Build context: repository root.
 # The server runs by default; the worker runs with the command `node dist/worker/index.js`.
 
-FROM node:26.13.1-bookworm-slim AS build
+FROM node:26.14.0-bookworm-slim AS build
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 # Node 25 and later no longer ship corepack; it reads the pnpm version from "packageManager".
 RUN npm install --global corepack@0.36.0 && corepack enable
@@ -20,7 +20,7 @@ RUN pnpm --filter @maane/server deploy --prod /runtime
 
 # The bundles need no node_modules but sharp, from the deploy. Runs as node on a read-only root file system; only
 # /tmp is written.
-FROM node:26.13.1-bookworm-slim
+FROM node:26.14.0-bookworm-slim
 ARG VERSION=dev
 ENV NODE_ENV=production \
     MAANE_VERSION=${VERSION} \
