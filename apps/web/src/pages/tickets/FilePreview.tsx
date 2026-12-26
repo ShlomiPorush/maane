@@ -69,9 +69,7 @@ function PreviewError({ text }: { text: string }) {
 type Pdf = import("pdfjs-dist").PDFDocumentProxy
 
 type PdfState =
-  | { status: "loading" }
-  | { status: "failed"; error: string }
-  | { status: "ready"; document: Pdf; pages: number }
+  { status: "loading" } | { status: "failed"; error: string } | { status: "ready"; document: Pdf; pages: number }
 
 function PdfPreview({ id }: { id: string }) {
   const { t } = useI18n()
