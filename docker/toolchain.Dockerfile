@@ -1,5 +1,5 @@
 # Toolchain used by every workflow script and by CI, so the host needs only Docker.
-FROM node:26.14.0-bookworm-slim
+FROM node:26.15.1-bookworm-slim
 
 RUN apt-get update \
   && apt-get install -y --no-install-recommends ca-certificates curl git jq openssl shellcheck shfmt yq \
