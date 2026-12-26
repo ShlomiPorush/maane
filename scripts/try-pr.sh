@@ -207,10 +207,8 @@ restore() {
   if [ -n "$IMAGE" ] && docker image inspect "$IMAGE" >/dev/null 2>&1; then
     docker rmi "$IMAGE" >/dev/null
   fi
-  if [ -e "$WORKTREE" ]; then
-    git -C "$REPO_ROOT" worktree remove --force "$WORKTREE" 2>/dev/null || rm -rf "$WORKTREE"
-  fi
-  git -C "$REPO_ROOT" worktree prune
+  rm -rf "$WORKTREE"
+  git -C "$REPO_ROOT" worktree remove --force "$WORKTREE" 2>/dev/null || true
   if [ -n "$REF" ] && git -C "$REPO_ROOT" rev-parse -q --verify "$REF" >/dev/null; then
     git -C "$REPO_ROOT" update-ref -d "$REF"
   fi
