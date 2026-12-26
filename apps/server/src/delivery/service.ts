@@ -23,9 +23,7 @@ export interface DeliveryEvent {
 }
 
 export type DeliveryTarget =
-  | { providerId: string }
-  | { messageId: string; acceptedBefore: Date }
-  | { messageId: string; onlyAttempt: true }
+  { providerId: string } | { messageId: string; acceptedBefore: Date } | { messageId: string; onlyAttempt: true }
 
 const FLAG: TicketFlag = "delivery_failed"
 
