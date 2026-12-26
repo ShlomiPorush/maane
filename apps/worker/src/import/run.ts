@@ -99,17 +99,14 @@ export interface ImportOptions {
 }
 
 export type ImportOutcome =
-  | { state: "done" | "stopped" | "refused"; reason: ImportStopReason | null }
-  | { skipped: true }
+  { state: "done" | "stopped" | "refused"; reason: ImportStopReason | null } | { skipped: true }
 
 const CANCELLED: ImportOutcome = { state: "stopped", reason: "cancelled" }
 
 type StoredPart = typeof messagePart.$inferSelect
 
 type FileDecision =
-  | { kind: "kept"; part: StoredPart }
-  | { kind: "too_large" }
-  | { kind: "scanned"; outcome: ScanOutcome }
+  { kind: "kept"; part: StoredPart } | { kind: "too_large" } | { kind: "scanned"; outcome: ScanOutcome }
 
 interface PlannedFile extends ArchivedFile {
   index: number

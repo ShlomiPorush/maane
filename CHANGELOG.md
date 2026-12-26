@@ -7,6 +7,7 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 ### Changed
 
 - Images no longer carry the `maane.compose-sha256` label.
+- Updated dependencies, with security fixes in the HTTP server adapter and the HTML sanitizer. The Send icon and many of the small country flags in a reply's clicks are drawn slightly differently.
 
 ## [0.1.0] - 2026-11-29
 

@@ -55,8 +55,7 @@ export class ReplyLinks {
 }
 
 export type Resolved =
-  | { id: string; kind: "url"; url: string }
-  | { id: string; kind: "file"; fileName: string | null; sha256: string }
+  { id: string; kind: "url"; url: string } | { id: string; kind: "file"; fileName: string | null; sha256: string }
 
 export interface ClickInput {
   ip: string | null

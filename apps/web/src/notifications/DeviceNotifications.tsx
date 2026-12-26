@@ -12,8 +12,7 @@ import { DeviceRefusal, type PushDevice, pushDevice } from "./device.ts"
 import { whileRegistering } from "./forget.ts"
 
 type DeviceState =
-  | { support: "unsupported" }
-  | { support: "ok"; permission: NotificationPermission; publicKey: string; on: boolean }
+  { support: "unsupported" } | { support: "ok"; permission: NotificationPermission; publicKey: string; on: boolean }
 
 async function readState(device: PushDevice): Promise<DeviceState> {
   if (!device.supported()) return { support: "unsupported" }

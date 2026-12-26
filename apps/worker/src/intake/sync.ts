@@ -73,8 +73,7 @@ export interface IntakeOptions {
 }
 
 type PartScan =
-  | { part: MailPart; outcome: ScanOutcome }
-  | { part: MailPart; tooLarge: { sha256: string; size: number } }
+  { part: MailPart; outcome: ScanOutcome } | { part: MailPart; tooLarge: { sha256: string; size: number } }
 
 const isStored = (status: PartStatus): status is StoredStatus => (STORED_STATUSES as readonly string[]).includes(status)
 

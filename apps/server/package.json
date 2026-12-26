@@ -14,10 +14,10 @@
     "db:generate": "drizzle-kit generate --config drizzle.config.ts"
   },
   "dependencies": {
-    "@hono/node-server": "2.1.11",
+    "@hono/node-server": "2.1.13",
     "@maane/shared": "workspace:*",
     "@maane/zendesk": "workspace:*",
-    "better-auth": "1.7.27",
+    "better-auth": "1.7.31",
     "bidi-js": "1.1.0",
     "content-disposition": "3.1.0",
     "drizzle-orm": "0.45.4",
@@ -25,13 +25,13 @@
     "hono-rate-limiter": "0.5.4",
     "html-to-text": "10.0.1",
     "htmlparser2": "12.0.0",
-    "maxmind": "5.1.0",
-    "nodemailer": "10.6.1",
+    "maxmind": "5.1.1",
+    "nodemailer": "10.6.8",
     "pg": "8.23.1",
     "pg-boss": "12.38.2",
     "proxy-addr": "2.0.8",
-    "sanitize-html": "2.18.2",
-    "sharp": "0.35.5",
+    "sanitize-html": "2.19.0",
+    "sharp": "0.35.6",
     "uap-core": "0.18.0",
     "uap-ref-impl": "0.3.1",
     "yaml": "2.9.1",
@@ -39,12 +39,12 @@
   },
   "devDependencies": {
     "@types/html-to-text": "9.0.4",
-    "@types/mailparser": "3.9.0",
+    "@types/mailparser": "3.10.0",
     "@types/pg": "8.23.1",
     "@types/proxy-addr": "2.0.3",
     "@types/sanitize-html": "2.16.2",
     "drizzle-kit": "0.31.11",
     "esbuild": "0.28.2",
-    "mailparser": "3.15.0"
+    "mailparser": "3.15.6"
   }
 }

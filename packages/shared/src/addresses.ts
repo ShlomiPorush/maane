@@ -102,9 +102,7 @@ export function matchSupportAddress<R extends AddressRule>(
 }
 
 export type Resolution<R> =
-  | { via: "exact" | "pattern"; address: string; rule: R }
-  | { via: "default"; rule: R }
-  | { via: "none" }
+  { via: "exact" | "pattern"; address: string; rule: R } | { via: "default"; rule: R } | { via: "none" }
 
 export function resolveSupportAddress<R extends AddressRule>(
   addresses: readonly string[],
