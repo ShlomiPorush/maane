@@ -4,6 +4,8 @@ All notable changes to Maane. The format follows [Keep a Changelog](https://keep
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-27
+
 ### Changed
 
 - Images no longer carry the `maane.compose-sha256` label.
